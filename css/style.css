@@ -1691,3 +1691,6 @@ body.skin-frozen .sq.corner .coord, body.skin-frozen .sq.gone .coord { color: #6
   #board.flipped .spyreVfx { transform: rotate(180deg); }
   body.spyreDim .spyreVfx { opacity: 0 !important; transition: opacity 2.6s ease-in; }
   #board.vfxSpyre #pyreFx, #board.vfxSpyre #pyreEm { visibility: hidden; }
+  /* Dec 27: resume a saved online game */
+  #titleResume { background: #6b2fb3; color: #fff; box-shadow: 0 4px 0 #2e1350; }
+  #titleResume[hidden] { display: none; }

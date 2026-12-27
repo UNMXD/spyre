@@ -728,3 +728,12 @@ Artifact: publish_files with every game file (index.html, css, js, assets) in mo
 - Raise callout now says "Rise!" (was "Risen!"). (?v=12241242)
 - New Broth voice line for Light Touch (row-of-2 shove on an enemy): New_Recording_106 trimmed to 0.86-2.52 s, high-passed, 12 ms fade in / 160 ms fade out, peak -1 dB; replaces assets/voice/heavy-shove.mp3 (same VO key "heave"); heave gain 0.5 -> 0.8. (?v=12241420)
 - Renamed the Broth line to assets/voice/broth-light-touch.mp3 so phones drop the cached old heavy-shove.mp3 (voice files carry no ?v). Rule: give a replaced audio file a NEW name. (?v=12241425)
+
+## Dec 27 (?v=12270800): online games survive drops
+- Bobby: in an online game with his wife the phones split and each kept playing alone. (Bot takeover was fixed Dec 22; the rest is this.)
+- online.log = move index of every ply (ours and theirs, recorded in doMove before the board changes; takeback trims it). Heartbeat pings carry ply. Whoever is ahead sends {t:"sync", from, moves}; the one behind asks with {t:"need", ply}; a "move" whose ply is ahead of ours triggers "need" instead of "Out of sync"; onlineApplySync replays missing moves 700 ms apart (online.syncing).
+- Every message carries s = onlineSid (per page load); a new sid resets the repeat filter (recvN), so a reloaded phone isn't ignored.
+- MQTT transport: sends while offline are queued (pendingM, max 60) and flushed on reconnect; on reconnect handlers.back() pings at once. visibilitychange (back on screen) pings too.
+- Saved game: onlineSave() writes localStorage "spyreOnlineGame" (code, role, colour, names, formation, oppArmy, timed, log) on every move; cleared on leave/game over; expires after 6 h. Title shows #titleResume "Resume online game vs X"; onlineResume() reopens the same room/role, rebuilds the board from the log silently (reduceMotion + sound off), then pings so the other side fills any gap. Clocks restart from full on a resumed timed game (not saved).
+- Handlers factored into onlineHandlers(me, role, code). ?localnet saves to sessionStorage (two tabs, one browser).
+- Tests (two pages, ?localnet): reload + missed move -> resume caught up, boards identical; move dropped in transit -> caught up on the next heartbeat; play continues.

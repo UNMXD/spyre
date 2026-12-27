@@ -2215,6 +2215,9 @@ if (typeof document !== "undefined") {
       if (turn !== online.myColor) { return; }
       onlineSend({ t: "move", i: moveIndex(move), ply: ply });
     }
+    if (online && online.ready && online.log) {
+      online.log.length = ply; online.log.push(moveIndex(move)); onlineSave();
+    }
     var moverType = board[move.fromR][move.fromC].type, moverPiece = board[move.fromR][move.fromC];
     var stonesBefore = stoneSet(board);
     if (move.kind === "shoot" && !move.friendly && !move.blocked && move.dist !== 0 && !reduceMotion && board[move.targetR] && board[move.targetR][move.targetC]) {
@@ -2513,6 +2516,7 @@ if (typeof document !== "undefined") {
     selected = null; selectedMoves = []; pendingChoice = null;
     gameOver = false; clockOver = false; clockLast = Date.now(); overDismissed = false; voidEnding = false; document.body.classList.remove("spyreDim");
     render(colorName(turn) + " to move", remoteTurnNow() ? "Waiting for " + passNames[turn] + "..." : "Tap a " + colorName(turn) + " piece.");
+    if (online && online.log) { online.log.length = ply; onlineSave(); }
     return true;
   }
   var takebackAsked = null;
@@ -3789,18 +3793,110 @@ if (typeof document !== "undefined") {
     for (var i = 0; i < list.length; i++) { if (sameMove(list[i], move)) { return i; } }
     return -1;
   }
+  /* Dec 27: online games survive drops. Every message carries this page's
+     session id, so a phone that reloaded starts its numbering fresh without
+     being ignored as repeats. */
+  var onlineSid = Math.random().toString(36).slice(2, 9);
   function onlineSend(msg) {
     if (online && online.send) {
+      msg.s = onlineSid;
       msg.n = (online.sendN = (online.sendN || 0) + 1);
       try { online.send(JSON.stringify(msg)); } catch (e) {}
     }
   }
   function onlineLeave() {
     var o = online; online = null;
+    onlineForget();
     chatShow(false);
     updateRestartBtn();
     if (o) { try { o.close(); } catch (e) {} }
     passNames.w = "Player 1"; passNames.b = "Player 2"; barCache.w = barCache.b = null;
+  }
+  /* ---- Staying in sync (Dec 27) ----
+     Both phones keep online.log, the index of every move played. The
+     heartbeat says which move each side is on; whoever is ahead resends
+     what the other missed, so a dropped move no longer splits the game. */
+  function onlineCatchUp(theirPly) {
+    if (!online || !online.ready || typeof theirPly !== "number" || !online.log || online.syncing) { return; }
+    if (theirPly < ply) { onlineSendSync(theirPly, false); }
+    else if (theirPly > ply) { onlineAskNeed(); }
+  }
+  function onlineSendSync(from, force) {
+    if (!online || !online.log || typeof from !== "number" || from < 0 || from >= online.log.length) { return; }
+    var now = Date.now();
+    if (!force && online.syncAt && now - online.syncAt < 2500) { return; }
+    online.syncAt = now;
+    onlineSend({ t: "sync", from: from, moves: online.log.slice(from), ply: ply });
+  }
+  function onlineAskNeed() {
+    var now = Date.now();
+    if (!online || (online.needAt && now - online.needAt < 2500)) { return; }
+    online.needAt = now;
+    onlineSend({ t: "need", ply: ply });
+  }
+  function onlineApplySync(m) {
+    if (online.syncing || typeof m.from !== "number" || !Array.isArray(m.moves)) { return; }
+    if (m.from > ply) { onlineAskNeed(); return; }
+    var todo = m.moves.slice(ply - m.from);
+    if (!todo.length) { return; }
+    var me = online;
+    me.syncing = true;
+    chatAdd("", todo.length === 1 ? "Caught up a missed move." : "Caught up " + todo.length + " missed moves.");
+    (function step() {
+      if (online !== me) { return; }
+      if (!todo.length || gameOver) { me.syncing = false; return; }
+      var list = playableMoves(board, turn, seen), idx = todo.shift();
+      if (!list[idx]) { me.syncing = false; render("Out of sync", "The boards don't match. Start a new game."); return; }
+      me.applyingRemote = true;
+      try { doMove(list[idx]); } finally { me.applyingRemote = false; }
+      setTimeout(step, todo.length ? 700 : 0);
+    })();
+  }
+  /* The game is saved on this phone as it's played, so a reload or a
+     closed app can pick it up again from the title screen. */
+  var ONLINE_SAVE = "spyreOnlineGame";
+  /* ?localnet test mode runs both players in one browser: keep each tab's save apart */
+  var onlineStore = /[?&]localnet/.test(location.search) ? window.sessionStorage : window.localStorage;
+  function onlineSave() {
+    if (!online || !online.ready || !online.log) { return; }
+    try {
+      if (gameOver) { onlineStore.removeItem(ONLINE_SAVE); return; }
+      onlineStore.setItem(ONLINE_SAVE, JSON.stringify({ code: online.code, role: online.role, myColor: online.myColor,
+        name: online.name, names: { w: passNames.w, b: passNames.b }, formation: FORMATION_ID, oppArmy: online.oppArmy || null,
+        timed: timedMode, endMin: END_CLOCK_MIN, log: online.log, at: Date.now() }));
+    } catch (e) {}
+  }
+  function onlineForget() { try { onlineStore.removeItem(ONLINE_SAVE); } catch (e) {} }
+  function onlineSaved() {
+    try {
+      var sv = JSON.parse(onlineStore.getItem(ONLINE_SAVE) || "null");
+      if (sv && sv.code && Array.isArray(sv.log) && Date.now() - sv.at < 6 * 3600000) { return sv; }
+    } catch (e) {}
+    return null;
+  }
+  function onlineResume(sv) {
+    loadPeer(function () {
+      setFormation(sv.formation);
+      if (typeof sv.timed === "boolean") { timedMode = sv.timed; if (sv.endMin === 10 || sv.endMin === 5) { END_CLOCK_MIN = sv.endMin; } if (window.paintModes) { window.paintModes(); } }
+      online = { role: sv.role, code: sv.code, myColor: sv.myColor, ready: false, name: sv.name, oppArmy: sv.oppArmy || null, resumed: true };
+      var me = online;
+      var t = openTransport(sv.role, sv.code, onlineHandlers(me, sv.role, sv.code));
+      me.close = t.close;
+      beginOnlineGame(sv.names);
+      /* Rebuild the board from the saved moves, quietly and instantly. */
+      var rm = reduceMotion, so = soundOn;
+      reduceMotion = true; soundOn = false; me.applyingRemote = true;
+      try {
+        for (var i = 0; i < sv.log.length; i++) {
+          var list = playableMoves(board, turn, seen);
+          if (!list[sv.log[i]]) { break; }
+          doMove(list[sv.log[i]]);
+        }
+      } finally { me.applyingRemote = false; reduceMotion = rm; soundOn = so; }
+      var them = me.myColor === "w" ? "b" : "w";
+      chatAdd("", "Game resumed. Reconnecting to " + passNames[them] + "...");
+      me.lastSeen = Date.now() - 15000;
+    });
   }
   /* Online messages go through a public MQTT relay over a secure web
      socket. Unlike a direct phone-to-phone link, this works on any network
@@ -3844,8 +3940,14 @@ if (typeof document !== "undefined") {
     var client = window.mqtt.connect(MQTT_BROKER, {
       clientId: "spyre_" + role + "_" + Math.random().toString(36).slice(2, 10),
       clean: true, connectTimeout: 10000, reconnectPeriod: 2000, keepalive: 20 });
+    var pendingM = [];
     var apiM = {
-      send: function (d) { if (client && client.connected) { client.publish(outTopic, d, { qos: 1 }); } },
+      /* Offline (tunnel, locked phone): hold the message and send it the
+         moment the relay is back, instead of dropping it. */
+      send: function (d) {
+        if (client && client.connected) { client.publish(outTopic, d, { qos: 1 }); }
+        else { pendingM.push(d); if (pendingM.length > 60) { pendingM.shift(); } }
+      },
       close: function () {
         closedM = true;
         try { client.publish(outTopic, JSON.stringify({ t: "bye" }), { qos: 0 }); } catch (e) {}
@@ -3854,9 +3956,11 @@ if (typeof document !== "undefined") {
     };
     client.on("connect", function () {
       client.subscribe(inTopic, { qos: 1 }, function (err) {
-        if (err) { handlers.error("network"); return; }
+        if (err) { if (!opened) { handlers.error("network"); } return; }
+        while (pendingM.length) { client.publish(outTopic, pendingM.shift(), { qos: 1 }); }
+        if (opened) { handlers.back && handlers.back(); return; }
         if (role === "host") { handlers.ready && handlers.ready(); }
-        else if (!opened) { opened = true; handlers.open(apiM); }
+        else { opened = true; handlers.open(apiM); }
       });
     });
     client.on("message", function (topic, payload) {
@@ -3899,6 +4003,7 @@ if (typeof document !== "undefined") {
   }
   function beginOnlineGame(names) {
     passNames.w = names.w; passNames.b = names.b;
+    online.log = [];
     if (passNames.w === passNames.b) { passNames.b += " 2"; }
     online.ready = true;
     online.lastSeen = Date.now();
@@ -3906,7 +4011,7 @@ if (typeof document !== "undefined") {
       var meB = online;
       meB.beat = setInterval(function () {
         if (online !== meB) { clearInterval(meB.beat); return; }
-        onlineSend({ t: "ping" });
+        onlineSend({ t: "ping", ply: ply });
         if (meB.ready && Date.now() - meB.lastSeen > 20000 && !meB.lost) {
           meB.lost = true; chatAdd("", "Connection lost. Waiting for your opponent...");
         }
@@ -3927,10 +4032,13 @@ if (typeof document !== "undefined") {
     var m; try { m = JSON.parse(raw); } catch (e) { return; }
     if (!online) { return; }
     /* Ignore repeats (the relay may deliver a message twice). */
+    if (m.s && m.s !== online.peerSid) { online.peerSid = m.s; online.recvN = 0; }
     if (m.n) { if (m.n <= (online.recvN || 0)) { return; } online.recvN = m.n; }
     online.lastSeen = Date.now();
     if (online.lost) { online.lost = false; chatAdd("", "Reconnected."); }
-    if (m.t === "ping") { return; }
+    if (m.t === "ping") { onlineCatchUp(m.ply); return; }
+    if (m.t === "need" && online.ready) { onlineSendSync(m.ply, true); return; }
+    if (m.t === "sync" && online.ready) { onlineApplySync(m); return; }
     if (m.t === "forfeit" && online.ready) {
       var them = online.myColor === "w" ? "b" : "w";
       forfeitGame(them);
@@ -3964,55 +4072,82 @@ if (typeof document !== "undefined") {
       beginOnlineGame(m.names);
       chatAdd("", timedMode ? "Timed game: 10 minutes each, then " + END_CLOCK_MIN + " + 3 s a move after the collapse." : "Untimed game.");
     } else if (m.t === "move" && online.ready) {
+      if (online.syncing) { return; }
+      if (m.ply < ply) { return; } /* an old move we already have */
+      if (m.ply > ply) { onlineAskNeed(); return; } /* we missed one: ask for it */
       var list = playableMoves(board, turn, seen);
       if (m.ply !== ply || !list[m.i]) { render("Out of sync", "The boards don't match. Start a new game."); return; }
       online.applyingRemote = true;
       try { doMove(list[m.i]); } finally { online.applyingRemote = false; }
     } else if (m.t === "reset" && online.ready) {
-      reset();
+      online.log = []; reset(); onlineSave();
     }
+  }
+  function onlineHandlers(me, role, code) {
+    return {
+    ready: function () { if (role === "host") { setOnStatus("Waiting for your opponent to join..."); } },
+    open: function (tr) {
+      if (online !== me) { return; }
+      me.send = tr.send; me.close = tr.close;
+      if (me.resumed) { onlineSend({ t: "ping", ply: ply }); return; }
+      if (role === "guest") {
+        setOnStatus("Connected. Starting...");
+        /* Say hello now and keep repeating until the host answers: the
+           first message can get lost while the link is still settling. */
+        onlineSend({ t: "hello", name: me.name, army: myArmyNames() });
+        var tries = 0;
+        me.helloTimer = setInterval(function () {
+          if (online !== me || me.ready) { clearInterval(me.helloTimer); return; }
+          if (++tries > 20) { clearInterval(me.helloTimer); setOnStatus("No one answered in room " + code + ". Check the code, and make sure your friend's screen is still on the room code."); return; }
+          onlineSend({ t: "hello", name: me.name, army: myArmyNames() });
+        }, 700);
+      }
+      else { setOnStatus("Opponent joined. Starting..."); }
+    },
+    data: onlineData,
+    /* back online after a drop: check in at once so missed moves flow */
+    back: function () { if (online === me && me.ready) { onlineSend({ t: "ping", ply: ply }); } },
+    close: function () {
+      if (online !== me) { return; }
+      me.ready = false; me.send = null;
+      render("Opponent left", "The connection closed. Menu > Main menu to start another game.");
+      chatAdd("", "Your opponent left.");
+    },
+    error: function (type) {
+      if (online !== me) { return; }
+      if (me.resumed) { chatAdd("", "Can't reach the game server yet. Still trying..."); return; }
+      if (type === "network") { setOnStatus("Couldn't reach the game server. Check your connection and try again."); }
+      else if (type === "unavailable-id") { setOnStatus("That room code is taken. Try again."); }
+      else if (type === "peer-unavailable") { setOnStatus("No room with that code. Check it and try again."); }
+      else if (type === "browser-incompatible") { setOnStatus("Online play can't run here. Open unmxd.github.io/spyre in Safari or Chrome."); }
+      else { setOnStatus("Connection problem (" + (type || "unknown") + "). Try again."); }
+      online = null; document.getElementById("onPick").hidden = false; document.getElementById("onWait").hidden = true;
+    }
+  };
   }
   function onlineStart(role, code) {
     loadPeer(function () {
       online = { role: role, code: code, myColor: role === "host" ? "w" : "b", ready: false, name: myOnlineName() };
       var me = online;
-      var t = openTransport(role, code, {
-        ready: function () { if (role === "host") { setOnStatus("Waiting for your opponent to join..."); } },
-        open: function (tr) {
-          if (online !== me) { return; }
-          me.send = tr.send; me.close = tr.close;
-          if (role === "guest") {
-            setOnStatus("Connected. Starting...");
-            /* Say hello now and keep repeating until the host answers: the
-               first message can get lost while the link is still settling. */
-            onlineSend({ t: "hello", name: me.name, army: myArmyNames() });
-            var tries = 0;
-            me.helloTimer = setInterval(function () {
-              if (online !== me || me.ready) { clearInterval(me.helloTimer); return; }
-              if (++tries > 20) { clearInterval(me.helloTimer); setOnStatus("No one answered in room " + code + ". Check the code, and make sure your friend's screen is still on the room code."); return; }
-              onlineSend({ t: "hello", name: me.name, army: myArmyNames() });
-            }, 700);
-          }
-          else { setOnStatus("Opponent joined. Starting..."); }
-        },
-        data: onlineData,
-        close: function () {
-          if (online !== me) { return; }
-          me.ready = false; me.send = null;
-          render("Opponent left", "The connection closed. Menu > Main menu to start another game.");
-          chatAdd("", "Your opponent left.");
-        },
-        error: function (type) {
-          if (online !== me) { return; }
-          if (type === "network") { setOnStatus("Couldn't reach the game server. Check your connection and try again."); }
-          else if (type === "unavailable-id") { setOnStatus("That room code is taken. Try again."); }
-          else if (type === "peer-unavailable") { setOnStatus("No room with that code. Check it and try again."); }
-          else if (type === "browser-incompatible") { setOnStatus("Online play can't run here. Open unmxd.github.io/spyre in Safari or Chrome."); }
-          else { setOnStatus("Connection problem (" + (type || "unknown") + "). Try again."); }
-          online = null; document.getElementById("onPick").hidden = false; document.getElementById("onWait").hidden = true;
-        }
-      });
+      var t = openTransport(role, code, onlineHandlers(me, role, code));
       me.send = me.send || null; me.close = t.close;
+    });
+  }
+  /* Title screen: a saved online game (page reloaded, app closed) can be
+     picked up again. Shown only when one is saved from the last 6 hours. */
+  var resumeBtn = document.getElementById("titleResume");
+  function paintResume() {
+    var sv = onlineSaved();
+    if (!resumeBtn) { return; }
+    resumeBtn.hidden = !sv;
+    if (sv) { resumeBtn.textContent = "Resume online game vs " + (sv.names[sv.myColor === "w" ? "b" : "w"] || "opponent"); }
+  }
+  if (resumeBtn) {
+    paintResume();
+    resumeBtn.addEventListener("click", function () {
+      var sv = onlineSaved();
+      if (!sv) { paintResume(); return; }
+      onlineResume(sv);
     });
   }
   document.getElementById("titleOnline").addEventListener("click", function () {
@@ -4577,6 +4712,7 @@ if (typeof document !== "undefined") {
     closeMenu(); watchMode = false; moveSeq++;
     leavePuzzles();
     if (online) { onlineLeave(); }
+    paintResume();
     document.getElementById("overShade").hidden = true;
     var fs = document.getElementById("formSel"); if (fs) { fs.value = FORMATION_ID; fs.dispatchEvent(new Event("change")); }
     document.getElementById("titleScreen").hidden = false;
@@ -5559,7 +5695,11 @@ if (typeof document !== "undefined") {
       if (ts && titleWasPlaying) { titleWasPlaying = false; ts.play().catch(function () {}); }
     }
   }
-  document.addEventListener("visibilitychange", function () { audioAway(document.hidden); });
+  document.addEventListener("visibilitychange", function () {
+    audioAway(document.hidden);
+    /* back on screen mid online game: check in right away to catch up */
+    if (!document.hidden && online && online.ready) { onlineSend({ t: "ping", ply: ply }); }
+  });
   window.addEventListener("pagehide", function () { audioAway(true); });
   window.addEventListener("pageshow", function () { if (!document.hidden) { audioAway(false); } });
   function musicTick() {
