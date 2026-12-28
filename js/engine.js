@@ -340,8 +340,10 @@ function baseMoves(board, color) {
                moves but stays pinned this turn. */
             if (!target) { if (PYRE_LIT && tr === 4 && tc === 4) { viaSpyre = true; } continue; }
             if (target.color === color) { break; } /* your own pieces block the arrow */
-            /* A petrified piece is stone: the arrow can't pin it, and it blocks the shot. */
-            if (haunted(board, tr, tc, target.color)) { break; }
+            /* Dec 27: a petrified enemy CAN be shot (Bobby & Dam): stone is no
+               shield. The arrow knocks it back and pins it like anyone else,
+               off the edge if that's where it goes. Your own arrow already
+               nudges a petrified ally free (above), so it works both ways. */
             /* The Vanguard blocks arrows: he can't be shot, pinned or knocked back by one (he can still be shoved or pulled). */
             /* Dec 23: the Archer CAN shoot a Templar, but his shield laughs it off:
                no pin, no knockback, the turn is simply spent (move.blocked). */

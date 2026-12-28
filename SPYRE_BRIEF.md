@@ -61,3 +61,5 @@ Last updated: 2026-12-22. This file is kept current by Claude after every change
 - Direct, short, verdict-first answers. Show previews before big visual changes.
 - Small targeted changes; don't rewrite whole systems.
 - Claude builds and ships the game (GitHub + the live page). Other AIs help with ideas, lore, art and writing: when you suggest a change, write it so Bobby can paste it to Claude.
+
+- Dec 27: arrows can hit a petrified enemy (knockback + pin as usual, off the edge if it goes there). Stone is no shield. A friendly arrow still nudges a petrified ally free.
