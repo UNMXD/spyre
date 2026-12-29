@@ -126,6 +126,42 @@ if (typeof document !== "undefined") {
       '<path d="M16 16.6 C18 18.2 22 18.2 24 16.6 M13.8 22.8 h12.4 M6.4 20.4 C7.4 19 8.6 18.4 9.8 18.4 M33.6 20.4 C32.6 19 31.4 18.4 30.2 18.4"' + DETAIL +
       '<circle cx="6.9" cy="28.2" r="3.4"/><circle cx="33.1" cy="28.2" r="3.4"/>'
   };
+  /* The Vile Beast (Dec 29): an original fire demon, twice a piece's height.
+     Dark hide split by molten cracks, ragged wings, horns, burning eyes and
+     flames that flicker on his head, shoulders and wing tips. */
+  function beastSvg(wounds) {
+    var w = wounds || 0;
+    var flame = function (x, y, s, d) {
+      return '<path class="bvFlame" style="animation-delay:' + d + 's" transform="translate(' + x + ' ' + y + ') scale(' + s + ')" d="M0 0 C-2.6 -2.4 -1.2 -5.2 -2.2 -8.6 C0.6 -6.4 2.8 -4 1.8 -0.4 C2.6 -1.8 3.2 -3.2 2.6 -5 C4.6 -2.6 3.6 0.6 0 0 Z" fill="url(#bvFire)"/>';
+    };
+    return '<svg class="bvSvg" viewBox="0 0 40 80" aria-hidden="true">' +
+      '<defs><linearGradient id="bvFire" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fbeaff"/><stop offset="0.35" stop-color="#d28cff"/><stop offset="0.75" stop-color="#8a2be2"/><stop offset="1" stop-color="#4b0f8a" stop-opacity="0"/></linearGradient>' +
+      '<radialGradient id="bvGlow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#b45cff" stop-opacity="0.85"/><stop offset="1" stop-color="#6a1fc4" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="bvHide" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1238"/><stop offset="1" stop-color="#0e0614"/></linearGradient></defs>' +
+      '<ellipse class="bvPool" cx="20" cy="77" rx="15" ry="3.6" fill="url(#bvGlow)"/>' +
+      /* wings */
+      '<g class="bvWings" fill="#160a22" stroke="#040108" stroke-width="0.8" stroke-linejoin="round">' +
+      '<path d="M15 34 L4 12 L6 22 L0.5 19 L4 29 L-1 30 L5 36 L1 40 L9 41 Z"/><path d="M25 34 L36 12 L34 22 L39.5 19 L36 29 L41 30 L35 36 L39 40 L31 41 Z"/>' +
+      '<path d="M15 34 L6 22 M14 37 L4 29 M13 39 L5 36 M25 34 L34 22 M26 37 L36 29 M27 39 L35 36" stroke="#b45cff" stroke-opacity="0.6" stroke-width="0.6" fill="none"/></g>' +
+      /* body, arms, legs */
+      '<g fill="url(#bvHide)" stroke="#040108" stroke-width="0.9" stroke-linejoin="round">' +
+      '<path d="M13.6 78 L13 64 L10.4 54 L10.8 43 L14.6 35 L16.8 31.6 L17.4 28.4 L22.6 28.4 L23.2 31.6 L25.4 35 L29.2 43 L29.6 54 L27 64 L26.4 78 L22.4 78 L21.4 64.5 L18.6 64.5 L17.6 78 Z"/>' +
+      '<path d="M11.6 41 L6.4 51 L5 59.5 L6.6 62.4 L8 59.6 L9.2 61.6 L9.6 57.8 L11.6 52.4 L14.6 45"/>' +
+      '<path d="M28.4 41 L33.6 51 L35 59.5 L33.4 62.4 L32 59.6 L30.8 61.6 L30.4 57.8 L28.4 52.4 L25.4 45"/>' +
+      '<path d="M16.6 29.4 C16.2 25.8 17.6 23.4 20 23.4 C22.4 23.4 23.8 25.8 23.4 29.4 L21.8 31 L18.2 31 Z"/>' +
+      '<path d="M17.2 25.6 C14 23.4 12.6 19.6 13.8 15.4 C15 19.4 16.4 21.6 18.4 23.8 Z"/><path d="M22.8 25.6 C26 23.4 27.4 19.6 26.2 15.4 C25 19.4 23.6 21.6 21.6 23.8 Z"/></g>' +
+      /* molten cracks: they dim as he's wounded */
+      '<g class="bvCracks" fill="none" stroke="#c77dff" stroke-width="0.75" stroke-linecap="round" opacity="' + (1 - w * 0.22).toFixed(2) + '">' +
+      '<path d="M18.6 33.6 L20.4 37.4 L19.2 41.6 L21.2 46 L20 51 L21 56"/><path d="M15.4 40 L17.2 43 L16 47.4"/><path d="M24.8 39.6 L23 43.6 L24.4 48"/>' +
+      '<path d="M14.4 58 L16 61 L15.2 66 L16 72"/><path d="M25.8 58 L24.2 61.6 L25 67 L24.2 73"/><path d="M8.4 50.4 L9.6 53.6"/><path d="M31.6 50.4 L30.4 53.6"/></g>' +
+      '<circle cx="18.7" cy="27" r="0.85" fill="#f6e3ff"/><circle cx="21.3" cy="27" r="0.85" fill="#f6e3ff"/>' +
+      /* flames */
+      flame(20, 24, 1.15, 0) + flame(16.2, 31.6, 0.75, 0.13) + flame(23.8, 31.6, 0.75, 0.27) + flame(4, 12.6, 0.6, 0.08) + flame(36, 12.6, 0.6, 0.21) +
+      flame(13.8, 15.8, 0.45, 0.33) + flame(26.2, 15.8, 0.45, 0.05) +
+      '</svg>' +
+      '<span class="bvHp" aria-hidden="true">' + [0, 1, 2].map(function (i) { return '<i class="' + (i < 3 - w ? "on" : "") + '"></i>'; }).join("") + '</span>' +
+      '<span class="bvEmbers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>';
+  }
   function pieceSvg(type) {
     /* Every piece stands on a base except the Birdsong, which is just
        its bow and arrow. */
@@ -557,7 +593,7 @@ if (typeof document !== "undefined") {
      ~  swap   !  sacrifice.  + a piece fell,  # the Empress fell. */
   var LETTER = { queen: "E", wall: "W", mage: "M", highguard: "T", spear: "S",
     archer: "A", gargoyle: "G", wraith: "R", infantry: "V", brute: "B" };
-  var SIGN = { move: "-", push: ">", shoot: "*", pull: "<", draw: "<<", stomp: "o", swap: "~", sacrifice: "!", raise: "^" };
+  var SIGN = { move: "-", push: ">", shoot: "*", pull: "<", draw: "<<", stomp: "o", strike: "x!", swap: "~", sacrifice: "!", raise: "^" };
   function sqName(r, c) { return "abcdefghi"[c] + (9 - r); }
   function notate(move, type, fallen) {
     var tr = move.targetR !== undefined ? move.targetR : move.toR;
@@ -901,9 +937,10 @@ if (typeof document !== "undefined") {
     setTimeout(function () { g.remove(); }, 1400);
   }
   /* ---- Callouts ---- */
-  var CO_COLOR = { raise: "#5ee68f", spyre: "#c58aff", pin: "#ff3d1f", stone: "#7fe3c6", fall: "#b48cff", burn: "#d29aff", sac: "#d84cff",
+  var CO_COLOR = { beast: "#b45cff", raise: "#5ee68f", spyre: "#c58aff", pin: "#ff3d1f", stone: "#7fe3c6", fall: "#b48cff", burn: "#d29aff", sac: "#d84cff",
     queen: "#ff2424", crumble: "#d8b46a", level: "#ffd24a", recall: "#fff2b8", balance: "#e8f3ff", tide: "#38d0e8", void: "#c9c3d6", fed: "#c58aff" };
   var CO_GRAD = {
+    beast: ["#fbeaff", "#b45cff", "#4b0f8a"],
     pin:     ["#ffc2a8", "#ff3b24", "#8c0a0a"],
     stone:   ["#eafff8", "#5ee3c2", "#16756a"],
     fall:    ["#f2e2ff", "#a46bff", "#3e1690"],
@@ -1653,7 +1690,7 @@ if (typeof document !== "undefined") {
   var PX_PAL = {"w":{".":null,"o":"#1a1210","a":"#efe3c8","b":"#c9b48c","h":"#fffaf0","s":"#e8b78a","S":"#bf8a5e","e":"#2a1a12","g":"#d9a531","r":"#2fd18a","m":"#2a1418","n":"#7a4a28","w":"#ffffff"},"b":{".":null,"o":"#08050a","a":"#4a3c52","b":"#241b28","h":"#6c5a74","s":"#b9a2bd","S":"#86688d","e":"#c99bff","g":"#9b5cff","r":"#c98bff","m":"#120a16","n":"#1a1020","w":"#efe6f7"}};
   var PX_BG = {"w":["#9a7448","#6b4a2a"],"b":["#2a1640","#12091c"]};
   var PIECE_ROLE = { queen: "The objective", highguard: "Tank \u00b7 bodyguard", infantry: "Striker", spear: "Striker", brute: "The Last Dimlit",
-    archer: "The Heartstring", mage: "Support", wraith: "of the Eldspoke", gargoyle: "Assassin \u00b7 utility" };
+    archer: "The Heartstring", mage: "Support", wraith: "of the Eldspoke", beast: "Boss \u00b7 fights both sides", gargoyle: "Assassin \u00b7 utility" };
   /* Short and simple, for a glance mid-game (the full rules live in How to play). */
   var CARD_MOVES = {
     queen: [["shove", "Moved by allies", "Your pieces can shove or swap her to safety."], ["swap", "Protect her", "Lose her and you lose."]],
@@ -1663,11 +1700,12 @@ if (typeof document !== "undefined") {
     archer: [["shoot", "Perfect Pitch", "Fires straight or diagonal, any distance. Knocks the target back 1 and pins it."], ["move", "Step & shove", "Steps 1, shoves 1."]],
     mage: [["raise", "Raise the dead", "Gives his life to bring a fallen piece back."], ["stone", "Petrify-proof", "The Neverbourne can't petrify him."], ["move", "Step & shove", "Steps 1, shoves 1."]],
     wraith: [["stone", "Stilltongue", "Passive: enemies straight beside it are struck with fear and turn to stone."], ["jump", "L-leap", "Leaps in an L, over anything."]],
+    beast: [["shove", "Hurl", "Flings a piece beside him in a line, to the edge."], ["pull", "Grab", "Holds a piece and drags it toward the Spyre, a square a round."], ["strike", "Strike him", "Any piece beside him, or an arrow, wounds him and breaks his grip. 3 wounds and he's gone."]],
     gargoyle: [["sacrifice", "Sacrifice", "Enemy in front, drop behind him: he falls back and drags it down."], ["jump", "Jump 2", "Leaps 2 squares, over pieces."], ["pull", "Pull", "Steps back and drags a piece in."]]
   };
   /* The first row of each card is the piece's special (highlighted); the
      Empress has none. One short weakness line sits at the bottom, muted. */
-  var CARD_SPECIAL = { highguard: 1, infantry: 1, brute: 1, archer: 1, mage: 1, wraith: 1, gargoyle: 1 };
+  var CARD_SPECIAL = { beast: 0, highguard: 1, infantry: 1, brute: 1, archer: 1, mage: 1, wraith: 1, gargoyle: 1 };
   var CARD_WEAK = {
     queen: "Can't move on her own.",
     highguard: "Slow, and can still be shoved.",
@@ -1747,7 +1785,7 @@ if (typeof document !== "undefined") {
     pieceCardEl.className = p.color === "w" ? "light" : "dark";
     pxAnim.t = 0; pxAnim.blinkAt = 12 + Math.floor(Math.random() * 10);
     pieceCardEl.innerHTML = '<div class="pcArt"><img alt="" data-type="' + p.type + '" data-color="' + p.color + '" src="' + portraitURL(p.type, p.color) + '"></div>' +
-      '<div class="pcHead"><span class="pcSil"><span class="piece ' + p.color + " " + p.type + '">' + pieceSvg(p.type) + '</span></span><span><b class="pcName">' + (p.type === "wraith" ? "The Neverbourne" : (NAME[p.type] || p.type)) + '</b><small class="pcRole">' + (PIECE_ROLE[p.type] || "") + "</small></span>" + weak + "</div>" +
+      '<div class="pcHead"><span class="pcSil"><span class="piece ' + p.color + " " + p.type + '">' + (p.type === "beast" ? beastSvg(p.wounds).split('<span class="bvHp"')[0] : pieceSvg(p.type)) + '</span></span><span><b class="pcName">' + (p.type === "wraith" ? "The Neverbourne" : (NAME[p.type] || p.type)) + '</b><small class="pcRole">' + (PIECE_ROLE[p.type] || "") + "</small></span>" + weak + "</div>" +
       '<div class="pcRows">' + lines + "</div>";
   }
   function pinBeam(sq, on) {
@@ -1762,8 +1800,21 @@ if (typeof document !== "undefined") {
     bm.style.setProperty("--up", on.r); bm.style.setProperty("--down", 8 - on.r);
     bm.style.setProperty("--pin-delay", on.delay + "ms"); sh.style.setProperty("--pin-delay", on.delay + "ms");
   }
+  /* The Vile Beast's next action, shown ahead of time: red on the piece he'll
+     grab or hurl, a faint mark where it will land or where he'll step. */
+  function beastAimMap() {
+    if (!BEAST || gameOver || viewIndex !== null || setupMode || !findBeast(board)) { return null; }
+    var ev = beastTurn(board, true).ev, m = {};
+    if (!ev) { return null; }
+    if (ev.kind === "hurl") { m[ev.fromR + "," + ev.fromC] = "beastAim"; m[ev.toR + "," + ev.toC] = "beastAimTo"; }
+    else if (ev.kind === "grab") { m[ev.r + "," + ev.c] = "beastAim"; }
+    else if (ev.kind === "drag") { m[ev.fromR + "," + ev.fromC] = "beastAim"; m[ev.toR + "," + ev.toC] = "beastAimTo"; }
+    else if (ev.kind === "step") { m[ev.toR + "," + ev.toC] = "beastAimTo"; }
+    return m;
+  }
   function render(status, hint) {
     useHoles(board);
+    var bAim = beastAimMap();
     try { renderPieceCard(); } catch (e) {}
     renderDoom();
     renderEdgeGlow();
@@ -1885,6 +1936,7 @@ if (typeof document !== "undefined") {
       else if (m.kind === "push") { key = m.toR + "," + m.toC; marker = "ring"; }
       else if (m.kind === "pull") { key = m.targetR + "," + m.targetC; marker = "ring pull"; }
       else if (m.kind === "draw") { key = m.targetR + "," + m.targetC; marker = "ring draw"; }
+      else if (m.kind === "strike") { key = m.targetR + "," + m.targetC; marker = "ring strike"; }
       else if (m.kind === "cleanse") { key = m.targetR + "," + m.targetC; marker = "ring cleanse"; }
       else if (m.kind === "swap") { key = m.toR + "," + m.toC; marker = m.recall ? "ring recallMark" : "ring swap"; }
       /* The sacrifice is a pull over the cliff: same dashed ring. */
@@ -1949,6 +2001,7 @@ if (typeof document !== "undefined") {
           (PYRE_LIT && Date.now() >= pyreRevealAt && !setupMode ? " ld" + Math.max(Math.abs(r - 4), Math.abs(c - 4)) : "") +
           (SHOVE_BAN && SHOVE_BAN.board === board && viewIndex === null && SHOVE_BAN.tr === r && SHOVE_BAN.tc === c ? " shoveSafe" : "") +
           (lmHot[r + "," + c] ? (lastHot ? " last lastHot" : " last") : lmFrom[r + "," + c] ? (lastHot ? " lastFrom" : " last") : "");
+        if (bAim && bAim[r + "," + c]) { cls += " " + bAim[r + "," + c]; }
         if (st.cls !== cls) { st.cls = cls; els.btn.className = cls; }
         var isHaunted = p && p.type !== "queen" && haunted(board, r, c, p.color);
         /* Dec 21: the danger wobble is off. Bobby: spotting the threat yourself is the point. */
@@ -1957,13 +2010,13 @@ if (typeof document !== "undefined") {
         var isCorneredQ = !!(p && p.type === "queen" && tt && tt.r === r && tt.c === c);
         /* Warded: the Neverbourne is beside it but its Mage stops the petrify. */
         var isWarded = !!(p && !isHaunted && p.type !== "queen" && p.type !== "mage" && p.type !== "wraith" && mageWard(board, r, c) && haunted0(board, r, c));
-        var pieceKey = p ? p.color + ":" + p.type + (p.pinned ? ":pin" : "") + (isHaunted ? ":haunt" : "") + (isWarded ? ":ward" : "") + (p.recalled ? ":rc" : "") + (p.stomped ? ":st" : "") +
+        var pieceKey = p ? p.color + ":" + p.type + (p.type === "beast" ? ":w" + (p.wounds || 0) : "") + (p.held ? ":held" : "") + (p.pinned ? ":pin" : "") + (isHaunted ? ":haunt" : "") + (isWarded ? ":ward" : "") + (p.recalled ? ":rc" : "") + (p.stomped ? ":st" : "") +
           (inDanger ? ":danger" : "") + (isCorneredQ ? ":cornered" : "") : "";
         if (st.piece !== pieceKey) {
           var wasHaunted = !!st.piece && st.piece.indexOf(":haunt") >= 0;
           st.piece = pieceKey;
           els.btn.setAttribute("aria-label",
-            p ? colorName(p.color) + " " + NAME[p.type] :
+            p ? (p.type === "beast" ? "Vile Beast, " + (3 - (p.wounds || 0)) + " of 3 flames left" : colorName(p.color) + " " + NAME[p.type] + (p.held ? ", in the Beast's grip" : "")) :
               (isCorner(r, c) ? "blocked corner" : "empty"));
           if (p) {
             st.pop = st.pop === 1 ? 2 : 1;
@@ -1971,7 +2024,7 @@ if (typeof document !== "undefined") {
             els.piece.className = "piece " + p.color + " " + p.type + (isHaunted ? " haunted" : "") +
               (rcLand && rcLand.r === r && rcLand.c === c && Date.now() < rcLand.until ? " " + (rcLand.cls || "rcDown") : "") +
               (inDanger ? " danger" : "") + (isCorneredQ ? " cornered" : "") +
-              " pop" + st.pop + (p.pinned ? " pinned" : "") + (p.recalled ? " recalled" : "") + (p.stomped ? " stomped" : "") + (isWarded ? " warded" : "");
+              " pop" + st.pop + (p.pinned ? " pinned" : "") + (p.held ? " held" : "") + (p.recalled ? " recalled" : "") + (p.stomped ? " stomped" : "") + (isWarded ? " warded" : "");
             /* A fresh pin shows when the arrow actually reaches the piece. */
             var pd = 0;
             if (p.pinned && lastMove && lastMove.kind === "shoot" && viewIndex === null) { /* arrow flight time */
@@ -1982,7 +2035,7 @@ if (typeof document !== "undefined") {
                pinned piece just off the floor while it strains to move. */
             pinBeam(els.btn, p.pinned ? { r: r, delay: pd } : null);
             /* Petrified: a stone copy over the lower half; the top half keeps its colors. */
-            els.piece.innerHTML = pieceSvg(p.type) + (isHaunted ? pieceSvg(p.type).replace('<svg ', '<svg class="stoneHalf" ') : "");
+            els.piece.innerHTML = p.type === "beast" ? beastSvg(p.wounds) : pieceSvg(p.type) + (isHaunted ? pieceSvg(p.type).replace('<svg ', '<svg class="stoneHalf" ') : "");
             /* After a shot, turning to stone (or back) waits until the arrow
                lands, so the change lines up with the hit. */
             if (wasHaunted !== !!isHaunted && lastMove && lastMove.kind === "shoot" && viewIndex === null) {
@@ -2250,6 +2303,8 @@ if (typeof document !== "undefined") {
     var result = applyMove(board, move);
     var moveFallen = result.fallen;
     board = result.board;
+    if (move.kind === "strike") { beastHitFx(move, result.wound || 1, fx); }
+    if (result.beast) { var bEv = result.beast, bFall = result.beastFallen; setTimeout(function () { beastFx(bEv, bFall); }, fxDelay(fx) + 520); }
     lastMove = move;
     selected = null;
     selectedMoves = [];
@@ -2587,12 +2642,12 @@ if (typeof document !== "undefined") {
 
   /* Where a move lands, for matching a tapped square. */
   function moveSquare(m) {
-    if (m.kind === "pull" || m.kind === "sacrifice" || m.kind === "shoot" || m.kind === "draw" || m.kind === "cleanse") {
+    if (m.kind === "pull" || m.kind === "sacrifice" || m.kind === "shoot" || m.kind === "draw" || m.kind === "cleanse" || m.kind === "strike") {
       return m.targetR + "," + m.targetC;
     }
     return m.toR + "," + m.toC;
   }
-  var CHOICE_WORD = { move: "move", push: "push", swap: "swap", pull: "pull", stomp: "Fat Foot",
+  var CHOICE_WORD = { move: "move", push: "push", swap: "swap", pull: "pull", stomp: "Fat Foot", strike: "strike",
     shoot: "shoot", sacrifice: "pull over the cliff" };
   /* Choice icons, drawn pointing north and turned toward the action.
      Push: one bold arrow the way the piece is driven. Swap: two arrows
@@ -2680,7 +2735,7 @@ if (typeof document !== "undefined") {
         /* Icons, no words: what the move does at a glance. */
         var k = o.move.kind;
         var ic = k === "raise" ? "raise_" + o.move.raise : k === "push" ? "shove" : k === "pull" || k === "draw" ? "pull" : k === "swap" ? (o.move.recall ? "recall" : "swap") :
-          k === "shoot" ? "shoot" : k === "sacrifice" ? "sacrifice" : k === "cleanse" ? "cleanse" : k === "stomp" ? "stomp" : o.move.jump ? "jump" : "move";
+          k === "shoot" ? "shoot" : k === "sacrifice" ? "sacrifice" : k === "cleanse" ? "cleanse" : k === "stomp" ? "stomp" : k === "strike" ? "strike" : o.move.jump ? "jump" : "move";
         /* Shove and pull point the way the piece will go. */
         var rot = "";
         if (ic === "shove" || ic === "pull") {
@@ -2713,6 +2768,7 @@ if (typeof document !== "undefined") {
       swap: "<svg viewBox='0 0 24 24' fill='currentColor' stroke='none'><path d='M7.5 3 L12 8.5 H9.4 V21 H5.6 V8.5 H3 Z'/><path d='M16.5 21 L12 15.5 H14.6 V3 H18.4 V15.5 H21 Z'/></svg>",
       shoot: "<circle cx='12' cy='12' r='8.5'/><circle cx='12' cy='12' r='4'/><circle cx='12' cy='12' r='1' fill='currentColor'/>",
       sacrifice: "<path d='M12 3C7.3 3 4 6.2 4 10.4c0 2.5 1.1 4.3 3 5.4V19c0 .8.6 1.4 1.4 1.4h7.2c.8 0 1.4-.6 1.4-1.4v-3.2c1.9-1.1 3-2.9 3-5.4C20 6.2 16.7 3 12 3z' stroke-width='2'/><circle cx='8.9' cy='11' r='2' fill='currentColor' stroke='none'/><circle cx='15.1' cy='11' r='2' fill='currentColor' stroke='none'/><path d='M12 13.6l-1 2h2z' fill='currentColor' stroke-width='1'/><path d='M7.2 17.4h9.6' stroke-width='1.4'/><path d='M9.6 17.4v3M12 17.4v3M14.4 17.4v3' stroke-width='1.4'/>",
+      strike: "<path d='M5 19 L17 7 M14 5 L19 10 M3 21 L6 18 M8 16 L10 18' stroke-width='2.2'/><path d='M17 7 L20 4' stroke-width='2.2'/>",
       stomp: "<path d='M8 3.5h5.5v7.5l5 2.2c1.3.6 2 1.6 2 3V17H6.5v-3.2L8 11z' fill='currentColor' stroke-width='1.4'/><path d='M3 20.5h4M10 20.5h4M17 20.5h4' stroke-width='2'/>",
       jump: "<path d='M3.5 18C5 9 15 6 19 15'/><path d='M14.5 14.5 19.5 16l1-5'/><path d='M3 21h18' stroke-width='1.6' opacity='0.5'/>",
       cleanse: "<path d='M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5M5.3 5.3l3.2 3.2M15.5 15.5l3.2 3.2M18.7 5.3l-3.2 3.2M8.5 15.5l-3.2 3.2' stroke-width='2'/><circle cx='12' cy='12' r='2.2' fill='currentColor' stroke='none'/>",
@@ -5072,6 +5128,103 @@ if (typeof document !== "undefined") {
   /* Heavy Shove impact: a deep boom, a grinding scrape and a rattle of stone. */
   var HEAVY_HIT = 260; /* ms from the start of the move to the impact */
   /* Fat Foot: stone cracking and a spill of rubble tumbling down the hole. */
+  /* ---- Vile Beast effects (Dec 29) ---- */
+  function beastRoar(S, t, vol) {
+    /* a low, rough growl: a wobbling saw under filtered noise */
+    var ctx = S.ctx, o = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain(), lp = ctx.createBiquadFilter();
+    o.type = "sawtooth"; o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(48, t + 1.1);
+    lfo.frequency.value = 23; lg.gain.value = 9; lfo.connect(lg); lg.connect(o.frequency);
+    lp.type = "lowpass"; lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(260, t + 1.1);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32 * vol, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
+    o.connect(lp); lp.connect(g); g.connect(S.out); o.start(t); lfo.start(t); o.stop(t + 1.2); lfo.stop(t + 1.2);
+    var n = Math.floor(ctx.sampleRate * 1), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < n; i++) { d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / n); }
+    var src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g2 = ctx.createGain();
+    src.buffer = buf; bp.type = "bandpass"; bp.frequency.value = 380; bp.Q.value = 0.9; g2.gain.value = 0.22 * vol;
+    src.connect(bp); bp.connect(g2); g2.connect(S.out); src.start(t);
+  }
+  function beastSfx(kind) {
+    if (!soundOn) { return; }
+    var S = sfxCtx(); if (!S) { return; }
+    var t = S.ctx.currentTime + 0.01;
+    if (kind === "rise") { beastRoar(S, t, 1); crashSound(S, t + 0.1); }
+    else if (kind === "hurl") { beastRoar(S, t, 0.7); heavySound(S, t + 0.05); crashSound(S, t + 0.3); }
+    else if (kind === "grab") { beastRoar(S, t, 0.6); contact(S, t + 0.1, 0.6, 0.7, 0); }
+    else if (kind === "drag") { contact(S, t, 0.5, 0.6, 0); }
+    else if (kind === "burn") { beastRoar(S, t, 0.8); crashSound(S, t + 0.2); }
+    else if (kind === "slain") { beastRoar(S, t, 1.2); crashSound(S, t + 0.15); }
+    else { contact(S, t, 0.45, 0.5, 0); }
+  }
+  function sqPiece(r, c) { return squareEls[r] && squareEls[r][c] ? squareEls[r][c].piece : null; }
+  function slideFrom(el, dr, dc, dur, ease, extra) {
+    if (!el || !el.animate || reduceMotion) { return; }
+    var S = boardEl.clientWidth / 9, fl = boardEl.classList.contains("flipped") ? -1 : 1;
+    var x = -dc * S * fl, y = -dr * S * fl;
+    el.animate([{ transform: "translate(" + x + "px," + y + "px)" + (extra || "") }, { transform: "none" }], { duration: dur, easing: ease || "ease-out" });
+  }
+  function beastQuake() {
+    if (reduceMotion) { return; }
+    boardEl.classList.remove("quake", "bigquake", "heavyquake"); void boardEl.offsetWidth; boardEl.classList.add("heavyquake");
+    setTimeout(function () { boardEl.classList.remove("heavyquake"); }, 560);
+  }
+  /* What the Beast just did, played out after the players' move. */
+  function beastFx(ev, burned) {
+    if (!ev) { return; }
+    var k = ev.kind;
+    if (k === "rise") {
+      var re = sqPiece(ev.r, ev.c);
+      if (re && re.animate && !reduceMotion) { re.animate([{ transform: "translateY(45%) scale(0.35)", opacity: 0 }, { transform: "translateY(-6%) scale(1.06)", opacity: 1, offset: 0.7 }, { transform: "none", opacity: 1 }], { duration: 1100, easing: "cubic-bezier(.2,.8,.3,1)" }); }
+      beastQuake(); beastSfx("rise");
+      callout("beast", "The Vile Beast!", "He climbs out of the Spyre. He fights both sides.");
+    } else if (k === "step") {
+      slideFrom(sqPiece(ev.toR, ev.toC), ev.toR - ev.fromR, ev.toC - ev.fromC, 520, "cubic-bezier(.4,.1,.3,1)"); beastSfx("step");
+    } else if (k === "hurl") {
+      var hd = Math.max(Math.abs(ev.toR - ev.fromR), Math.abs(ev.toC - ev.fromC));
+      var be = sqPiece(ev.br, ev.bc);
+      if (be && be.animate && !reduceMotion) { be.animate([{ transform: "none" }, { transform: "translate(" + ((ev.fromC - ev.bc) * 8) + "%," + ((ev.fromR - ev.br) * 8) + "%) scale(1.04)" }, { transform: "none" }], { duration: 420 }); }
+      setTimeout(function () { slideFrom(sqPiece(ev.toR, ev.toC), ev.toR - ev.fromR, ev.toC - ev.fromC, 260 + hd * 60, "cubic-bezier(.2,.9,.3,1)"); beastQuake(); }, 180);
+      beastSfx("hurl");
+      callout("beast", "Hurled!", "The Vile Beast flings a piece across the tower.", true);
+    } else if (k === "grab") {
+      beastSfx("grab");
+      callout("beast", "Seized!", "The Vile Beast grabs a piece. Strike him to break his grip.", true);
+    } else if (k === "drag") {
+      if (ev.burn) {
+        var g = document.createElement("div"), S = boardEl.clientWidth / 9;
+        g.className = "fxGhost"; g.style.left = (ev.fromC * S) + "px"; g.style.top = (ev.fromR * S) + "px"; g.style.width = g.style.height = S + "px";
+        if (burned) { g.innerHTML = '<span class="piece ' + burned.color + " " + burned.type + '">' + pieceSvg(burned.type) + "</span>"; }
+        boardEl.appendChild(g);
+        if (g.animate && !reduceMotion) { g.animate([{ transform: "none", filter: "none" }, { transform: "translate(" + ((4 - ev.fromC) * S) + "px," + ((4 - ev.fromR) * S) + "px) scale(0.2)", filter: "brightness(2.5) sepia(1) saturate(6) hue-rotate(230deg)", opacity: 0 }], { duration: 900, easing: "ease-in", fill: "forwards" }); }
+        setTimeout(function () { g.remove(); }, 920);
+        beastSfx("burn");
+        callout("beast", "Burned!", "The Vile Beast drags a piece into the Spyre.");
+      } else {
+        slideFrom(sqPiece(ev.toR, ev.toC), ev.toR - ev.fromR, ev.toC - ev.fromC, 600, "ease-in-out");
+        if (ev.swap) { slideFrom(sqPiece(ev.fromR, ev.fromC), ev.fromR - ev.br, ev.fromC - ev.bc, 600, "ease-in-out"); }
+        beastSfx("drag");
+      }
+    }
+  }
+  /* A strike lands: he flinches and sheds embers; the third one sends him back. */
+  function beastHitFx(move, wounds, fx) {
+    var delay = move.ranged ? 300 : 80;
+    setTimeout(function () {
+      var be = sqPiece(move.toR, move.toC), S = boardEl.clientWidth / 9;
+      if (wounds >= 3) {
+        var g = document.createElement("div");
+        g.className = "fxGhost"; g.style.left = (move.toC * S) + "px"; g.style.top = ((move.toR - 1) * S) + "px"; g.style.width = S + "px"; g.style.height = (2 * S) + "px";
+        g.innerHTML = '<span class="piece n beast bvGhost">' + beastSvg(2).split('<span class="bvHp"')[0] + "</span>";
+        boardEl.appendChild(g);
+        if (g.animate && !reduceMotion) { g.animate([{ transform: "none", opacity: 1 }, { transform: "translateY(10%) scaleY(0.9)", opacity: 1, offset: 0.25 }, { transform: "translateY(60%) scale(0.3)", opacity: 0 }], { duration: 1400, easing: "ease-in", fill: "forwards" }); }
+        setTimeout(function () { g.remove(); }, 1450);
+        beastQuake();
+        callout("beast", "Vanquished!", "The Vile Beast sinks back into the fire.");
+        return;
+      }
+      if (be && be.animate && !reduceMotion) { be.animate([{ filter: "brightness(3)", transform: "translateX(-4%)" }, { filter: "none", transform: "translateX(3%)" }, { transform: "none" }], { duration: 380 }); }
+      callout("beast", wounds === 1 ? "Wounded!" : "Wounded again!", (3 - wounds) + (3 - wounds === 1 ? " flame" : " flames") + " left on the Vile Beast.", true);
+    }, delay);
+  }
   function crashSound(S, t) {
     var ctx = S.ctx, sr = ctx.sampleRate, n = Math.floor(sr * 1.3), buf = ctx.createBuffer(1, n, sr), d = buf.getChannelData(0);
     for (var i = 0; i < n; i++) {
@@ -5117,6 +5270,7 @@ if (typeof document !== "undefined") {
     else if (k === "raise") { /* the beam has its own sound (recallFx) */ }
     else if (k === "push" && move.heavy) { heavySound(S, t + HEAVY_HIT / 1000); voice("heave"); }
     else if (k === "stomp") { heavySound(S, t + 0.06); crashSound(S, t + 0.1); }
+    else if (k === "strike") { if (move.ranged) { voice("bird"); } heavySound(S, t + (move.ranged ? 0.32 : 0.05)); beastRoar(S, t + (move.ranged ? 0.4 : 0.15), 0.5); }
     else if (k === "cleanse") { chimeNote(S, t, 880, 0.9); chimeNote(S, t + 0.08, 1318.5, 0.7); chimeNote(S, t + 0.16, 1760, 0.5); }
     else { contact(S, t, 0.85, 0.6, 0); scrape(S, t + 0.05, 0.18, 0.7); }
     if (fallen) { fall(S, t + 0.18 + (move.heavy ? HEAVY_HIT / 1000 : 0)); }

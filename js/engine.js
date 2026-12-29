@@ -10,7 +10,7 @@
 var ALL_DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
 var ORTHO_DIRS = [[-1,0],[0,-1],[0,1],[1,0]];
 var DIAG_DIRS = [[-1,-1],[-1,1],[1,-1],[1,1]];
-var NAME = { crumble:"the crumbling edge", wraith:"Neverbourne", archer:"Birdsong", gargoyle:"Gargoyle", highguard:"Templar", spear:"Spear", wall:"Wall", mage:"Mage", queen:"Empress", infantry:"Vanguard", brute:"Broth" };
+var NAME = { beast:"Vile Beast", crumble:"the crumbling edge", wraith:"Neverbourne", archer:"Birdsong", gargoyle:"Gargoyle", highguard:"Templar", spear:"Spear", wall:"Wall", mage:"Mage", queen:"Empress", infantry:"Vanguard", brute:"Broth" };
 var GUARD_LINE = ["gargoyle","archer","spear","highguard","wall","highguard","spear","archer","gargoyle"];
 
 /* The tower keeps crumbling: every CRUMBLE_EVERY half-moves (20 moves
@@ -35,6 +35,144 @@ function inside(r, c) {
    so every copy, undo snapshot, save and worker message carries them.
    HOLES is the list for the board being worked on: functions that take a
    board call useHoles(board) first, and isCorner() treats a hole as a drop. */
+/* ---- The Vile Beast (Dec 29, boss trial; BEAST flag) ----------------------
+   A third side. He climbs out of the Spyre when it opens and acts once a
+   round, right after Black's move, one move at a time, staying near the
+   fire. With a piece beside him he either HURLS it (flings it in a straight
+   line until it hits the edge or another piece) or GRABS it (it can't act,
+   and each round he drags it one square toward the Spyre; into the open
+   Spyre it burns). Otherwise he walks one step toward the nearest piece,
+   never more than 2 squares from the Spyre.
+   Counter: any piece beside him, or an arrow with a clear line, can STRIKE
+   him. A strike wounds him and breaks his grip; 3 wounds and he sinks back
+   into the fire for good. He can't be shoved, pulled, swapped or petrified.
+   Everything he does is decided by the board alone (no dice), so both
+   phones online, replays and the computer's search all agree.
+   He lives on the board as { type: "beast", color: "n", wounds, hold };
+   board[10] = ["slain"] once he's beaten. */
+var BEAST = false;
+var BEAST_SPAWN = [[3, 4], [5, 4], [4, 3], [4, 5], [3, 3], [3, 5], [5, 3], [5, 5], [2, 4], [6, 4], [4, 2], [4, 6]];
+function chebC(r, c) { return Math.max(Math.abs(r - 4), Math.abs(c - 4)); }
+function findBeast(b) {
+  for (var r = 0; r < 9; r++) { for (var c = 0; c < 9; c++) { if (b[r][c] && b[r][c].type === "beast") { return { r: r, c: c, p: b[r][c] }; } } }
+  return null;
+}
+function beastSlain(b) { return !!(b[10] && b[10][0] === "slain"); }
+function copyP(p, extra) { var o = {}; for (var k in p) { o[k] = p[k]; } for (var k2 in extra) { if (extra[k2] === undefined) { delete o[k2]; } else { o[k2] = extra[k2]; } } return o; }
+function beastFreeAll(nb) {
+  for (var r = 0; r < 9; r++) { for (var c = 0; c < 9; c++) { var q = nb[r][c]; if (q && q.held) { nb[r][c] = copyP(q, { held: undefined }); } } }
+}
+/* What he does this round. dry = only describe it (for the red warning squares). */
+function beastTurn(board, dry) {
+  var nb = dry ? board : cloneBoard(board), ev = null, fallen = null, i, dr, dc, r, c;
+  var B = findBeast(nb);
+  if (!B) {
+    if (!PYRE_LIT || beastSlain(nb)) { return { board: nb, ev: null }; }
+    for (i = 0; i < BEAST_SPAWN.length; i++) {
+      r = BEAST_SPAWN[i][0]; c = BEAST_SPAWN[i][1];
+      if (inside(r, c) && !isCorner(r, c) && !nb[r][c]) {
+        if (!dry) { nb[r][c] = { type: "beast", color: "n", id: "vb", wounds: 0 }; }
+        ev = { kind: "rise", r: r, c: c }; break;
+      }
+    }
+    return { board: nb, ev: ev };
+  }
+  var bp = B.p, H = null;
+  if (bp.hold) {
+    var hp = nb[bp.hold[0]] && nb[bp.hold[0]][bp.hold[1]];
+    if (hp && hp.held && Math.max(Math.abs(bp.hold[0] - B.r), Math.abs(bp.hold[1] - B.c)) === 1) { H = { r: bp.hold[0], c: bp.hold[1], p: hp }; }
+  }
+  if (!H && !dry) { beastFreeAll(nb); if (bp.hold) { bp = copyP(bp, { hold: undefined }); nb[B.r][B.c] = bp; } }
+  if (H) {
+    /* Drag: one square toward the Spyre, staying in his reach (or past him). */
+    var best = null, d0 = chebC(H.r, H.c);
+    for (i = 0; i < ALL_DIRS.length; i++) {
+      r = H.r + ALL_DIRS[i][0]; c = H.c + ALL_DIRS[i][1];
+      if (!inside(r, c) || chebC(r, c) >= d0) { continue; }
+      var isB = r === B.r && c === B.c, isS = r === 4 && c === 4 && PYRE_LIT;
+      if (!isB && Math.max(Math.abs(r - B.r), Math.abs(c - B.c)) > 1) { continue; }
+      if (!isB && !isS && (isCorner(r, c) || nb[r][c])) { continue; }
+      if (isS && nb[r][c]) { continue; }
+      if (!best || chebC(r, c) < chebC(best.r, best.c) || (isS && !best.s)) { best = { r: r, c: c, b: isB, s: isS }; }
+    }
+    if (!best) { return { board: nb, ev: { kind: "hold", r: H.r, c: H.c } }; }
+    ev = { kind: "drag", fromR: H.r, fromC: H.c, toR: best.r, toC: best.c, burn: best.s, swap: best.b, br: B.r, bc: B.c };
+    if (!dry) {
+      if (best.b) { nb[B.r][B.c] = H.p; nb[H.r][H.c] = copyP(bp, { hold: [B.r, B.c] }); }
+      else if (best.s) { nb[H.r][H.c] = null; fallen = copyP(H.p, { held: undefined }); nb[B.r][B.c] = copyP(bp, { hold: undefined }); }
+      else { nb[best.r][best.c] = H.p; nb[H.r][H.c] = null; nb[B.r][B.c] = copyP(bp, { hold: [best.r, best.c] }); }
+    }
+    return { board: nb, ev: ev, fallen: fallen };
+  }
+  /* A piece beside him: grab it if it's already near the fire, else hurl it. */
+  var adj = [];
+  for (i = 0; i < ALL_DIRS.length; i++) {
+    dr = ALL_DIRS[i][0]; dc = ALL_DIRS[i][1]; r = B.r + dr; c = B.c + dc;
+    if (inside(r, c) && nb[r][c] && nb[r][c].type !== "beast") { adj.push({ r: r, c: c, p: nb[r][c], dr: dr, dc: dc, k: i }); }
+  }
+  if (adj.length) {
+    adj.sort(function (a, b) { return chebC(a.r, a.c) - chebC(b.r, b.c) || a.k - b.k; });
+    var T = adj[0], er = T.r, ec = T.c;
+    while (true) { var nr2 = er + T.dr, nc2 = ec + T.dc; if (drop(nr2, nc2) || nb[nr2][nc2]) { break; } er = nr2; ec = nc2; }
+    if (chebC(T.r, T.c) > 1 && (er !== T.r || ec !== T.c)) {
+      ev = { kind: "hurl", fromR: T.r, fromC: T.c, toR: er, toC: ec, br: B.r, bc: B.c };
+      if (!dry) { nb[er][ec] = copyP(T.p, { pinned: undefined }); nb[T.r][T.c] = null; }
+    } else {
+      ev = { kind: "grab", r: T.r, c: T.c, br: B.r, bc: B.c };
+      if (!dry) { nb[T.r][T.c] = copyP(T.p, { held: true }); nb[B.r][B.c] = copyP(bp, { hold: [T.r, T.c] }); }
+    }
+    return { board: nb, ev: ev };
+  }
+  /* Nobody in reach: one step toward the nearest piece, staying near the Spyre. */
+  var tgt = null, td = 99;
+  for (r = 0; r < 9; r++) { for (c = 0; c < 9; c++) {
+    var q = nb[r][c]; if (!q || q.type === "beast") { continue; }
+    var d = Math.max(Math.abs(r - B.r), Math.abs(c - B.c)) * 10 + Math.abs(r - B.r) + Math.abs(c - B.c);
+    if (d < td) { td = d; tgt = { r: r, c: c }; }
+  } }
+  if (!tgt) { return { board: nb, ev: null }; }
+  var st = null, sd = Math.max(Math.abs(tgt.r - B.r), Math.abs(tgt.c - B.c)) * 10 + Math.abs(tgt.r - B.r) + Math.abs(tgt.c - B.c);
+  for (i = 0; i < ALL_DIRS.length; i++) {
+    r = B.r + ALL_DIRS[i][0]; c = B.c + ALL_DIRS[i][1];
+    if (!inside(r, c) || isCorner(r, c) || nb[r][c] || (r === 4 && c === 4) || chebC(r, c) > 2) { continue; }
+    var d2 = Math.max(Math.abs(tgt.r - r), Math.abs(tgt.c - c)) * 10 + Math.abs(tgt.r - r) + Math.abs(tgt.c - c);
+    if (d2 < sd) { sd = d2; st = { r: r, c: c }; }
+  }
+  if (!st) { return { board: nb, ev: null }; }
+  ev = { kind: "step", fromR: B.r, fromC: B.c, toR: st.r, toC: st.c };
+  if (!dry) { nb[st.r][st.c] = bp; nb[B.r][B.c] = null; }
+  return { board: nb, ev: ev };
+}
+/* Moves can't touch him except to strike: drop any that would shove, pull,
+   shoot or swap him, and add strikes for every piece that can reach him. */
+function beastMoves(board, color, moves) {
+  var B = findBeast(board);
+  if (!B) { return moves; }
+  moves = moves.filter(function (m) {
+    if (m.targetR === B.r && m.targetC === B.c) { return false; }
+    if (m.toR === B.r && m.toC === B.c) { return false; }
+    if (m.line && m.line.some(function (e) { return e.r === B.r && e.c === B.c; })) { return false; }
+    return true;
+  });
+  var hit = {};
+  for (var r = 0; r < 9; r++) { for (var c = 0; c < 9; c++) {
+    var p = board[r][c];
+    if (!p || p.color !== color || p.type === "queen" || p.type === "wraith" || p.type === "wall" || p.pinned || p.held) { continue; }
+    if (haunted(board, r, c, color)) { continue; }
+    if (Math.max(Math.abs(r - B.r), Math.abs(c - B.c)) === 1) {
+      moves.push({ fromR: r, fromC: c, toR: B.r, toC: B.c, targetR: B.r, targetC: B.c, kind: "strike" }); hit[r + "," + c] = 1; continue;
+    }
+    if (p.type === "archer") {
+      var dr = Math.sign(B.r - r), dc = Math.sign(B.c - c);
+      if ((B.r - r === 0 || B.c - c === 0 || Math.abs(B.r - r) === Math.abs(B.c - c))) {
+        var rr = r + dr, cc = c + dc, clear = true;
+        while (rr !== B.r || cc !== B.c) { if (!inside(rr, cc) || board[rr][cc]) { clear = false; break; } rr += dr; cc += dc; }
+        if (clear) { moves.push({ fromR: r, fromC: c, toR: B.r, toC: B.c, targetR: B.r, targetC: B.c, kind: "strike", ranged: true, dirR: dr, dirC: dc }); }
+      }
+    }
+  } }
+  return moves;
+}
 var HOLES = null, FAT_FOOT = false; /* off (Dec 23): holes ruined the terrain; Broth's 2nd special is being redesigned */
 function useHoles(b) { HOLES = b && b[9] && b[9].length ? b[9] : null; }
 function isHole(r, c) { return !!HOLES && HOLES.indexOf(r * 9 + c) >= 0; }
@@ -202,7 +340,7 @@ function baseMoves(board, color) {
   for (var r = 0; r < 9; r++) {
     for (var c = 0; c < 9; c++) {
       var p = board[r][c];
-      if (!p || p.color !== color || p.type === "queen" || p.pinned) { continue; }
+      if (!p || p.color !== color || p.type === "queen" || p.type === "beast" || p.pinned || p.held) { continue; } /* held = in the Vile Beast's grip; he moves on his own turn */
       if (haunted(board, r, c, color)) { continue; } /* petrified by an enemy Wraith */
       var i, dr, dc, tr, tc, target;
       var seen = {};
@@ -545,6 +683,7 @@ function baseMoves(board, color) {
     } else { promoted.push(mv); }
   }
   moves = promoted;
+  if (BEAST) { moves = beastMoves(board, color, moves); }
   return moves;
 }
 /* Cornered: the enemy could throw this Empress off the tower on their
@@ -621,12 +760,25 @@ function applyMove(board, move) {
        no swap, no friendly shove or pull. Her escape is cut off. */
     if (!move.friendly && !move.blocked && !drop(pr, pc) && nb[pr][pc]) { var t = {}; for (var k2 in nb[pr][pc]) { t[k2] = nb[pr][pc][k2]; } t.pinned = true; nb[pr][pc] = t; }
   }
+  /* The Vile Beast takes his turn right after Black's move. */
+  if (BEAST && color === "b") {
+    var bt = beastTurn(res.board, false);
+    res.board = bt.board; res.beast = bt.ev; res.beastFallen = bt.fallen || null;
+  }
   return res;
 }
 function applyMoveRaw(board, move) {
   var next = cloneBoard(board);
   var mover = next[move.fromR][move.fromC];
   var fallen = null;
+  if (move.kind === "strike") {
+    /* A blow on the Vile Beast: a wound, and he lets go of whatever he holds. */
+    var bst = next[move.toR][move.toC], wn = (bst.wounds || 0) + 1;
+    beastFreeAll(next);
+    if (wn >= 3) { next[move.toR][move.toC] = null; next[10] = ["slain"]; }
+    else { next[move.toR][move.toC] = copyP(bst, { wounds: wn, hold: undefined }); }
+    return { board: next, fallen: null, wound: wn };
+  }
   if (move.kind === "stomp") {
     var hl = (next[9] || []).slice(); hl.push(move.toR * 9 + move.toC); next[9] = hl;
     var st = {}; for (var sk in mover) { st[sk] = mover[sk]; } st.stomped = true; next[move.fromR][move.fromC] = st;
@@ -709,13 +861,13 @@ function winnerOf(board) {
   if (!queenPos(board, "w")) { return "b"; }
   return null;
 }
-var CODE = { wraith:"r", archer:"a", gargoyle:"g", highguard:"h", spear:"s", wall:"w", mage:"m", queen:"q", infantry:"i", brute:"b" };
+var CODE = { beast:"x", wraith:"r", archer:"a", gargoyle:"g", highguard:"h", spear:"s", wall:"w", mage:"m", queen:"q", infantry:"i", brute:"b" };
 function boardKey(board, turn) {
   var s = turn + (board[9] && board[9].length ? "o" + board[9].join(".") : "");
   for (var r = 0; r < 9; r++) {
     for (var c = 0; c < 9; c++) {
       var p = board[r][c];
-      s += p ? (p.color === "w" ? CODE[p.type] : CODE[p.type].toUpperCase()) + (p.pinned ? "!" : "") + (p.bless ? "*" : "") : ".";
+      s += p ? (p.color === "w" ? CODE[p.type] : CODE[p.type].toUpperCase()) + (p.pinned ? "!" : "") + (p.bless ? "*" : "") + (p.held ? "^" : "") + (p.type === "beast" ? (p.wounds || 0) : "") : ".";
     }
   }
   return s;
@@ -725,7 +877,7 @@ function boardKey(board, turn) {
    score: material, Empress distance from the edge, advance. */
 /* Full-range Archer is the strongest guard: it threatens the Empress from
    across the board, so the computer values keeping / removing one. */
-var VALUE = { wraith: 35, archer: 50, gargoyle: 30, highguard: 40, spear: 25, wall: 35, mage: 40, queen: 0, infantry: 15, brute: 30 };
+var VALUE = { beast: 0, wraith: 35, archer: 50, gargoyle: 30, highguard: 40, spear: 25, wall: 35, mage: 40, queen: 0, infantry: 15, brute: 30 };
 function evaluate(board) { useHoles(board); /* from Black's side */
   var wq = queenPos(board, "w"), bq = queenPos(board, "b");
   if (!wq) { return 100000; }
@@ -734,7 +886,7 @@ function evaluate(board) { useHoles(board); /* from Black's side */
   for (var r = 0; r < 9; r++) {
     for (var c = 0; c < 9; c++) {
       var p = board[r][c];
-      if (!p || p.type === "queen") { continue; }
+      if (!p || p.type === "queen" || p.type === "beast") { continue; }
       if (p.color === "b") { score += VALUE[p.type] + r * 2; }
       else { score -= VALUE[p.type] + (8 - r) * 2; }
     }
@@ -853,6 +1005,7 @@ function simFeatures(board) { useHoles(board);
         dm = leftP > 0 && leftP <= 10 ? (11 - leftP) / 10 : 0;
         onRing = dm > 0;
       }
+      if (p.type === "beast") { continue; }
       if (p.type === "queen") {
         if (p.color === "w") { wq = { r: r, c: c }; } else { bq = { r: r, c: c }; }
         if (onRing && dm) { f[19] -= sg * 3000 * dm; }
@@ -1071,7 +1224,8 @@ var HELMFALL = { setRaisePool: function (p) { RAISE_POOL = p; }, fallenTypes: fa
   legalMoves: legalMoves, playableMoves: playableMoves, applyMove: applyMove,
   initialBoard: initialBoard, emptyBoard: emptyBoard, winnerOf: winnerOf,
   boardKey: boardKey, computerMove: computerMove, evaluate: evaluate,
-  simPickMove: simPickMove, simEval: simEval, isCorner: isCorner, linkedMage: linkedMage };
+  simPickMove: simPickMove, simEval: simEval, isCorner: isCorner, linkedMage: linkedMage,
+  setBeast: function (v) { BEAST = !!v; }, beastTurn: beastTurn, findBeast: findBeast };
 if (typeof window !== "undefined") { window.HELMFALL = HELMFALL; }
 
 /* ---- board UI ---- */
