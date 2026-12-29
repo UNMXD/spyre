@@ -402,20 +402,34 @@ if (typeof document !== "undefined") {
     arcLayer.innerHTML = html;
   }
   var voidEnding = false, overDismissed = false, overSince = null, OVER_WAIT = 2900, gameCountedAny = false, holdOver = false;
+  /* Dec 28, Dark Souls style: when you lose, a dark band fades in across the
+     screen and YOU DIED rises in red, then the results card follows. */
+  function youDied(delay) {
+    var old = document.getElementById("youDied"); if (old) { old.remove(); }
+    var el = document.createElement("div"); el.id = "youDied"; el.setAttribute("role", "status");
+    el.innerHTML = "<div class=\"ydBand\"><span>YOU DIED</span></div>";
+    el.style.animationDelay = delay + "ms";
+    el.firstChild.firstChild.style.animationDelay = (delay + 350) + "ms";
+    document.body.appendChild(el);
+    setTimeout(function () { el.remove(); }, delay + 4200);
+  }
   function renderOver() {
     if (holdOver || puzzleMode) { document.getElementById("overShade").hidden = true; return; }
     var el = document.getElementById("overShade");
     var show = gameOver && !setupMode && viewIndex === null && !overDismissed;
     /* Let the final moment play out before the card covers the board. */
     if (!gameOver) { overSince = null; }
-    else if (overSince === null) { overSince = Date.now(); setTimeout(renderOver, OVER_WAIT + 30); setTimeout(renderOver, 6230); }
+    else if (overSince === null) {
+      overSince = Date.now(); setTimeout(renderOver, OVER_WAIT + 30); setTimeout(renderOver, 6230);
+      if (lastGain && gameCounted && lastGain.result === "loss") { youDied(voidEnding ? 2200 : 900); }
+    }
     var ow = voidEnding ? 6200 : OVER_WAIT; /* the void ending plays out fully before the stats card */
     if (show && Date.now() - overSince < ow) { show = false; }
     if (show) {
       document.getElementById("overStats").innerHTML = statsHtml();
       var mine = myColor(), banner = document.getElementById("overBanner");
       var res = lastGain && gameCounted ? lastGain.result : null;
-      banner.textContent = res === "win" ? "Victory" : res === "loss" ? "Defeat" : res === "draw" ? "Draw" : "";
+      banner.textContent = res === "win" ? "Victory" : res === "loss" ? "YOU DIED" : res === "draw" ? "Draw" : "";
       banner.className = res || "";
       document.getElementById("overCard").className = res ? "res-" + res : "";
       document.getElementById("overTitle").textContent = gameCountedAny ? sideWins(endWinner) : statusEl.textContent;
@@ -6088,11 +6102,11 @@ if (typeof document !== "undefined") {
      and then winning pays "Defied the odds!" (+250). Shown only to the
      player who owns that side: vs the bot (you), pass-and-play (whoever is
      losing), and online (on your own screen only). */
-  var HOPE_EVAL = -1500, HOPE_TURNS = 4;
+  var HOPE_EVAL = -1500, HOPE_TURNS = 4, HOPE_ON = false; /* Dec 28: off (Bobby): no forfeit nudge, this game is meant to be hard */
   var hope = { w: { run: 0, shown: false, defy: false }, b: { run: 0, shown: false, defy: false } };
   function hopeReset() { hope = { w: { run: 0, shown: false, defy: false }, b: { run: 0, shown: false, defy: false } }; }
   function hopeCheck() {
-    if (gameOver || setupMode || puzzleMode || watchMode) { return; }
+    if (!HOPE_ON || gameOver || setupMode || puzzleMode || watchMode) { return; }
     if (ply < 4) { hopeReset(); return; }
     if (ply < CRUMBLE_EVERY) { return; }
     var h = hope[turn];
