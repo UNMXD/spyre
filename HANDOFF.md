@@ -738,3 +738,4 @@ Artifact: publish_files with every game file (index.html, css, js, assets) in mo
 - Handlers factored into onlineHandlers(me, role, code). ?localnet saves to sessionStorage (two tabs, one browser).
 - Tests (two pages, ?localnet): reload + missed move -> resume caught up, boards identical; move dropped in transit -> caught up on the next heartbeat; play continues.
 - Dec 27 (?v=12272030): a petrified enemy no longer blocks arrows; it can be shot (knockback + pin, can fall). Bobby/Dam: stone was protecting the frozen piece. Friendly nudge of a petrified ally unchanged. 21 puzzles unchanged.
+- Dec 28 (?v=12282105): Spyre beam fades much sooner toward the top (halo pow 1.6, core 0.03+0.97*pow 1.7, smoke and dots fade faster with height). Bobby: the beam covered the far side's pieces.

@@ -103,6 +103,8 @@ var SpyreVFX = (function () {
   }
 
   /* Layer 3: over the pieces, fading as it rises so the top pieces stay readable.
+     Dec 28: fades much sooner (Bobby: it covered the far side's pieces); the
+     upper third is now a faint glow, the light stays strong near the Spyre.
      top = where the beam starts, in reference units (-100 = top of the 9x9 board). */
   function beam(g, R, t, anim, top, seed) {
     seed = seed || 17;
@@ -115,18 +117,18 @@ var SpyreVFX = (function () {
       halo.addColorStop(0.80, "rgba(145,55,240,.18)"); halo.addColorStop(1, "rgba(145,55,240,0)");
       g.fillStyle = halo;
       var row;
-      for (row = 0; row < H; row += 2) { g.globalAlpha = (0.22 + power * 0.78) * (0.08 + 0.92 * Math.pow(row / H, 0.82)); g.fillRect(x - 49, top + row, 98, 2); }
+      for (row = 0; row < H; row += 2) { g.globalAlpha = (0.22 + power * 0.78) * Math.pow(row / H, 1.6); g.fillRect(x - 49, top + row, 98, 2); }
       g.globalAlpha = 1;
       var bm = g.createLinearGradient(x - 19, 0, x + 19, 0);
       bm.addColorStop(0, "rgba(200,140,255,0)"); bm.addColorStop(0.16, "rgba(234,205,255,.85)"); bm.addColorStop(0.28, "#fffaff");
       bm.addColorStop(0.72, "#fffaff"); bm.addColorStop(0.84, "rgba(234,205,255,.85)"); bm.addColorStop(1, "rgba(200,140,255,0)");
       g.fillStyle = bm;
-      for (row = 0; row < H; row += 2) { g.globalAlpha = (0.53 + 0.47 * power) * (0.09 + 0.91 * Math.pow(row / H, 0.90)); g.fillRect(x - 19, top + row, 38, 2); }
+      for (row = 0; row < H; row += 2) { g.globalAlpha = (0.53 + 0.47 * power) * (0.03 + 0.97 * Math.pow(row / H, 1.7)); g.fillRect(x - 19, top + row, 38, 2); }
       g.globalAlpha = 1;
       /* rising smoke */
       var k, p, a, j;
       for (k = 0; k < 14; k++) {
-        p = (t * (0.29 + k % 3 * 0.06) + k * 0.21) % 1; a = Math.sin(Math.PI * p) * Math.pow(1 - p, 0.65);
+        p = (t * (0.29 + k % 3 * 0.06) + k * 0.21) % 1; a = Math.sin(Math.PI * p) * Math.pow(1 - p, 1.6);
         var cy = y - p * H, off = Math.sin(t * 1.4 + k * 2.3 + p * 8) * 32;
         g.beginPath();
         for (j = 0; j < 50; j++) {
@@ -144,7 +146,7 @@ var SpyreVFX = (function () {
       /* white energy dots drifting up */
       var dot = glowSprite("rgba(255,250,255,1)", "rgba(189,125,255,0.55)");
       for (k = 0; k < 60; k++) {
-        p = (t * (0.24 + k % 5 * 0.037) + k * 0.173) % 1; a = Math.min(1, p * 9) * Math.pow(1 - p, 0.9);
+        p = (t * (0.24 + k % 5 * 0.037) + k * 0.173) % 1; a = Math.min(1, p * 9) * Math.pow(1 - p, 1.8);
         var dr = (1 + k % 4 * 0.42) * 5.5;
         g.globalAlpha = a; g.drawImage(dot, x + Math.sin(p * 8 + k * 2.4 + t * 0.65) * (9 + k % 5 * 6) - dr, y - p * H - dr, dr * 2, dr * 2);
       }
