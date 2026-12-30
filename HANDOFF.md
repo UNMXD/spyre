@@ -794,3 +794,4 @@ Artifact: publish_files with every game file (index.html, css, js, assets) in mo
 - Dec 30: RASTER GRAPPLE (Bobby). Same hook as Reel In; new move kind 'grapple' (toR/toC = square in front of the hooked piece, solid ground only): Raster moves there. Tap the hooked piece -> pop-up 'reel it in' / 'pull yourself to it'. Chain fx + Raster slide; special (Loon blocks it). Bots, Raster-only vs original: 8/16 as White, 7/16 as Black (baseline-level). Shipped.
 - Dec 30: Grapple picker icon = the pull icon flipped (arrow up to a bar).
 - Dec 30: Grapple picker icon rotates toward the hooked piece (opposite of the reel-in pull icon, which points at Raster).
+- Dec 30: Grapple chain animates like a measuring tape: shoots out (0-250 ms), hook stays in the target, chain's start moves with Raster to the landing square while it shortens (260-450 ms), then fades. chainFx z.land.

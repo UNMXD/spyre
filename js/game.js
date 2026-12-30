@@ -338,7 +338,20 @@ if (typeof document !== "undefined") {
     el.style.transform = "rotate(" + ang + "deg)";
     el.innerHTML = "<i></i><b></b>";
     boardEl.appendChild(el);
-    if (el.animate) {
+    if (el.animate && z.land) {
+      /* Grapple (Dec 30, Bobby): like a measuring tape. The chain shoots out,
+         the hook stays in the piece, and the chain shortens from Raster's end
+         as he slides up to it (his slide: 260 ms delay, 190 ms). */
+      var xL = (z.land.c + 0.5) * S, yL = (z.land.r + 0.5) * S, wL = Math.hypot(x2 - xL, y2 - yL);
+      el.animate([
+        { left: x1 + "px", top: y1 + "px", width: "0px", opacity: 1 },
+        { left: x1 + "px", top: y1 + "px", width: len + "px", opacity: 1, offset: 0.44 },
+        { left: x1 + "px", top: y1 + "px", width: len + "px", opacity: 1, offset: 0.46 },
+        { left: xL + "px", top: yL + "px", width: wL + "px", opacity: 1, offset: 0.8 },
+        { left: xL + "px", top: yL + "px", width: wL + "px", opacity: 1, offset: 0.9 },
+        { left: xL + "px", top: yL + "px", width: wL + "px", opacity: 0 }],
+        { duration: 560, easing: "linear", fill: "forwards" });
+    } else if (el.animate) {
       /* Dec 30: the chain grows out and reels back, the harpoon riding its tip. */
       el.animate([{ width: "0px" }, { width: len + "px", offset: 0.3 }, { width: len + "px", offset: 0.42 }, { width: "0px" }],
         { duration: 760, easing: "ease-in-out", fill: "forwards" });
@@ -3170,7 +3183,7 @@ if (typeof document !== "undefined") {
       fx.spit = { r: m.fromR, c: m.fromC, line: m.line };
     } else if (m.kind === "grapple") {
       /* Grapple: the chain hooks the piece, then Raster zips along it. */
-      fx.chain = { r1: m.fromR, c1: m.fromC, r2: m.targetR, c2: m.targetC };
+      fx.chain = { r1: m.fromR, c1: m.fromC, r2: m.targetR, c2: m.targetC, land: { r: m.toR, c: m.toC } };
       slide(m.fromR, m.fromC, m.toR, m.toC, 260);
     } else if (m.kind === "haul") {
       /* Double Haul: the chain flies out, then the hooked piece (and the
