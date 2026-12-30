@@ -24,10 +24,17 @@ if (typeof document !== "undefined") {
       '<path d="M24.8 15.6 C26.6 15.6 26.8 13 24.8 12.8 C22 12.6 21.6 17 24.4 18.2 C28.2 19.8 30.6 15 28.8 11.8"' + DETAIL +
       '<path d="M7.4 26.2 C9.4 27.6 12 27.6 13.6 26"' + DETAIL +
       '<path d="M5.6 30.4 C5.8 32.2 7.6 32.2 7.4 30.4"' + DETAIL,
+    /* Dec 30 (Bobby's reference): a two-pointed jester hat with bells over a
+       round face with sly eyes and a wide grin. */
     jester:
-      '<path d="M20 13.6 C19.4 10.4 20.6 8 20 5.6" fill="none" stroke-width="2.4"/><path d="M17.6 14 C15.6 11 13.4 9.6 13 7.2" fill="none" stroke-width="2.4"/><path d="M22.4 14 C24.4 11 26.6 9.6 27 7.2" fill="none" stroke-width="2.4"/><path d="M14.6 15.4 C11.8 14 9.4 14.6 8.2 12.4" fill="none" stroke-width="2.4"/><path d="M25.4 15.4 C28.2 14 30.6 14.6 31.8 12.4" fill="none" stroke-width="2.4"/><circle cx="20" cy="4.4" r="2"/><circle cx="12.6" cy="6.2" r="1.9"/><circle cx="27.4" cy="6.2" r="1.9"/><circle cx="7.6" cy="11.6" r="1.9"/><circle cx="32.4" cy="11.6" r="1.9"/><path d="M11.8 16.6 C15.6 14.6 24.4 14.6 28.2 16.6 C28 23.4 24.8 27.8 20 30.4 C15.2 27.8 12 23.4 11.8 16.6 Z"/><path d="M14.2 19.2 C15.6 20.6 17.2 21.2 18.6 21"' + DETAIL.replace("1.6", "2") +
-      '<path d="M25.8 19.2 C24.4 20.6 22.8 21.2 21.4 21"' + DETAIL.replace("1.6", "2") +
-      '<path d="M14.4 23 C16.4 27.6 23.6 27.6 25.6 23"' + DETAIL,
+      '<path d="M20 11 C17.4 7.6 14.4 5.6 11.4 5.6 L4 9.4 C2.8 12.8 2.8 16.4 4 19.6 C6.2 16.2 9 14.2 12.2 14.2 C15 14.2 17.6 15.4 20 17.6 Z"/>' +
+      '<path d="M20 11 C22.6 7.6 25.6 5.6 28.6 5.6 L36 9.4 C37.2 12.8 37.2 16.4 36 19.6 C33.8 16.2 31 14.2 27.8 14.2 C25 14.2 22.4 15.4 20 17.6 Z"/>' +
+      '<circle cx="4.2" cy="21.6" r="2.3"/><circle cx="35.8" cy="21.6" r="2.3"/>' +
+      '<circle cx="20" cy="22.6" r="8.2"/>' +
+      '<path d="M20 11 L20 14.6"' + DETAIL +
+      '<path d="M12.6 17.8 C14.6 15.4 17.2 14.4 20 14.4 C22.8 14.4 25.4 15.4 27.4 17.8"' + DETAIL +
+      '<path d="M14.8 21 L18 22.2 M25.2 21 L22 22.2"' + DETAIL.replace("1.6", "2") +
+      '<path d="M15.2 25.2 C17.6 28.2 22.4 28.2 24.8 25.2"' + DETAIL.replace("1.6", "2"),
     archer:
       '<path d="M12.2 13.2 C9.8 18.6 9.2 24.4 10 30.6 H21.6 C21.6 25 20.6 19 18.2 13.8 Z"/>' +
       '<path d="M10.4 10.8 C10.4 6.6 12.8 4.2 15.6 4.4 C18.2 4.6 19.4 6.8 18.8 9.2 L17.2 9.8 C17.4 12 16.2 13.6 14.2 13.6 C12 13.6 10.4 12.8 10.4 10.8 Z"/>' +
@@ -1281,7 +1288,7 @@ if (typeof document !== "undefined") {
     });
   }
   /* Pieces stuck in Gimple's slime, keyed by piece id (they can move squares). */
-  var stuckBefore = {};
+  var stuckBefore = {}, lastLaughed = null; /* lastLaughed: the shover that died laughing at Loon */
   function stuckSet(b) {
     var o = {};
     for (var r = 0; r < 9; r++) { for (var c = 0; c < 9; c++) { var q = b[r][c]; if (q && HELMFALL.stuckAt(b, r, c, q.color)) { o[q.color + (q.id || (q.type + r + c))] = { r: r, c: c, p: q }; } } }
@@ -1304,9 +1311,8 @@ if (typeof document !== "undefined") {
       if (stk) { callout("slime", "Slimed!", (stk === 2 ? "Two pieces are" : "A piece is") + " stuck in Gimple's slime.", !hitsMe(mover)); return; }
       return; /* slime on empty squares or only allies: no call, no announcer */
     }
-    if (fallen && fallen.type === "jester") {
-      for (var ar = 0; ar < 9; ar++) { for (var ac = 0; ac < 9; ac++) { var ap = board[ar][ac];
-        if (ap && ap.amused && ap.color === mover.color) { callout("pin", "Amused!", "Loon gets the last laugh: " + whose(ap).replace(/^Your/, "your").replace(/^Their/, "their") + " can't stop laughing and loses its next move.", !hitsMe(ap)); return; } } }
+    if (fallen && fallen.type === "jester" && lastLaughed) {
+      callout("sac", "Died Laughing!", "Loon gets the last laugh: " + whose(lastLaughed.piece).replace(/^Your/, "your").replace(/^Their/, "their") + " laughed itself to death.", !hitsMe(lastLaughed.piece)); return;
     }
     if (fallen && burned) { callout("burn", "Into the Spyre!", whose(fallen) + " fades into the Spyre.", sm); return; }
     if (fallen) { callout("fall", "Banished!", whose(fallen) + " falls from the tower.", sm); return; }
@@ -1810,7 +1816,7 @@ if (typeof document !== "undefined") {
     wraith: [["stone", "Stilltongue", "Passive: enemies straight beside it are struck with fear and turn to stone."], ["jump", "L-leap", "Leaps in an L, over anything."]],
     harpoon: [["pull", "Reel In", "Chain down a line: drags the first piece 1 closer, friend or foe."], ["move", "Step & shove", "Steps 1, shoves 1."]],
     slymander: [["spit", "Spit", "Slimes 2 squares in a line. Enemies on the slime, or pushed onto it, are Stuck until it dries (3 turns)."], ["move", "Step & shove", "Steps 1, shoves 1, any way."], ["weak", "Slow", "A snail: an arrow pins him for 2 turns, not 1."]],
-    jester: [["stone", "Amused", "Passive: enemies straight beside him can't use their specials until they step away."], ["sacrifice", "Last Laugh", "Whoever kills him laughs so hard it loses its next move."], ["move", "Step & shove", "Steps 1, shoves 1."]],
+    jester: [["stone", "Amused", "Passive: enemies straight beside him can't use their specials until they step away."], ["sacrifice", "Last Laugh", "Shove him off and you die laughing. Arrows and chains are safe."], ["move", "Step & shove", "Steps 1, shoves 1."]],
     gargoyle: [["sacrifice", "Sacrifice", "Enemy in front, drop behind him: he falls back and drags it down."], ["jump", "Jump 2", "Leaps 2 squares, over pieces."], ["pull", "Pull", "Steps back and drags a piece in."]]
   };
   /* The first row of each card is the piece's special (highlighted); the
@@ -2438,7 +2444,7 @@ if (typeof document !== "undefined") {
                    lastMove: lastMove, seen: Object.assign({}, seen), army: armySnap(), shoveBan: SHOVE_BAN, lastPush: lastPush, score: { w: score.w, b: score.b }, gstats: JSON.stringify(gstats) });
     moveSeq++;
     var result = applyMove(board, move);
-    var moveFallen = result.fallen;
+    var moveFallen = result.fallen; lastLaughed = result.laughed || null;
     board = result.board;
     lastMove = move;
     selected = null;
@@ -5087,7 +5093,7 @@ if (typeof document !== "undefined") {
     wall: "A moving shield. Stops arrows, and enemies can never move it.",
     harpoon: "Takes Birdsong's place if you pick him. Reel In: his chain flies down a straight or diagonal line and drags the first piece 1 square closer (it needs a gap). Pull enemies into your Drumm's reach or into the open Spyre, or pull your own pieces to safety. An enemy can be dragged into the open Spyre. Mythas's shield turns his hook.",
     slymander: "Takes Drumm's place if you pick him (you can't have both). Spit: slime on 2 squares in a straight or diagonal line. The slime stays while he reloads (3 turns). Any enemy on it, spat on or shoved or pulled onto it later, is Stuck: it can't move itself, but it can still act where it stands, and a shove can knock it out. His own pieces ignore it. If Gimple dies, the slime dries at once. Slow: he's a snail, so an arrow pins him for 2 turns instead of 1.",
-    jester: "Takes Lorkiel's place if you pick him. Amused: any enemy straight beside him is laughing too hard to use its special (no shot, chain, charge, Recall, raise, double shove, sacrifice or pull, and Nerborn can't petrify). It can still step and shove, and it's free the moment it steps away. A pinned or stunned Loon distracts no one. Last Laugh: the piece that kills him (off the tower or into the Spyre) is Amused and can't do anything on its next move."
+    jester: "Takes Lorkiel's place if you pick him. Amused: any enemy straight beside him is laughing too hard to use its special (no shot, chain, charge, Recall, raise, double shove, sacrifice or pull, and Nerborn can't petrify). It can still step and shove, and it's free the moment it steps away. A pinned or stunned Loon distracts no one. Last Laugh: whoever shoves him off the tower or into the Spyre dies laughing with him. Killing him from range (an arrow, Raster's chain) is safe."
   };
   var GUIDE_ORDER = ["queen", "highguard", "infantry", "brute", "archer", "mage", "gargoyle", "wraith", "harpoon", "jester", "slymander"];
   var GUIDE_MAP = {}; GUIDE.forEach(function (g) { GUIDE_MAP[g[0]] = g[1]; });

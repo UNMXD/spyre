@@ -708,12 +708,13 @@ function applyMove(board, move) {
   /* Reel In: an enemy dragged in (and still on the board) is stunned. A stun
      is a pin under another name (same rules, same length); "stun" only
      changes how it looks and reads. Allies are never stunned. */
-  /* Loon's Last Laugh (Dec 30, Bobby): the enemy piece that kills him laughs
-     so hard it can't do anything on its side's next move. */
-  if (res.fallen && res.fallen.type === "jester" && res.fallen.color !== color) {
+  /* Loon's Last Laugh (Dec 30, Bobby): shove him off and you die laughing.
+     Only up-close kills (a shove, Bembaat's pull); arrows, Raster's chain and
+     Gimple's spit do nothing extra. res.laughed tells the UI who died. */
+  if (res.fallen && res.fallen.type === "jester" && res.fallen.color !== color && (move.kind === "push" || move.kind === "pull")) {
     var kr = move.fromR, kc = move.fromC, km = nb[move.toR] && nb[move.toR][move.toC];
     if (km && km.color === color && km.type === board[move.fromR][move.fromC].type && !(nb[kr][kc] && nb[kr][kc].type === km.type && nb[kr][kc].color === color)) { kr = move.toR; kc = move.toC; }
-    if (nb[kr][kc] && nb[kr][kc].color === color && nb[kr][kc].type !== "queen") { nb[kr][kc] = Object.assign({}, nb[kr][kc], { pinned: true, amused: true }); }
+    if (nb[kr][kc] && nb[kr][kc].color === color && nb[kr][kc].type !== "queen") { res.laughed = { piece: nb[kr][kc], r: kr, c: kc }; nb[kr][kc] = null; }
   }
   if (REEL_STUN && move.kind === "haul" && !res.fallen && nb[move.toR][move.toC] && nb[move.toR][move.toC].color !== color) { /* off (Dec 30): the stun made the first pull too strong */
     nb[move.toR][move.toC] = Object.assign({}, nb[move.toR][move.toC], { pinned: true, stun: true, stunFrom: { r: move.fromR, c: move.fromC } }); /* stunFrom: where the chain holds it from */
