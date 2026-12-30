@@ -1803,7 +1803,7 @@ if (typeof document !== "undefined") {
   /* Dec 29: the Echoes of Spyre roster titles */
   var PIECE_ROLE = { queen: "The Empress", highguard: "Godshield", infantry: "of the Ravenspear", spear: "Striker", brute: "The Last Dimlit",
     archer: "The Heartstring", mage: "The Forscribe", wraith: "of the Eldspoke", gargoyle: "from the Shadowbyss",
-    harpoon: "The Pullchain", jester: "The Tilted Gaggery", slymander: "The Gleghleblydger" };
+    harpoon: "The Pullchain", jester: "The Tilted Gaggery", slymander: "Thpquichekheth" };
   /* Short and simple, for a glance mid-game (the full rules live in How to play). */
   var CARD_MOVES = {
     queen: [["shove", "Moved by allies", "Your pieces can shove or swap her to safety."], ["swap", "Protect her", "Lose her and you lose."]],
@@ -5432,7 +5432,7 @@ if (typeof document !== "undefined") {
     else if (k === "raise") { /* the beam has its own sound (recallFx) */ }
     else if (k === "push" && move.heavy) { heavySound(S, t + HEAVY_HIT / 1000); voice("heave"); }
     else if (k === "stomp") { heavySound(S, t + 0.06); crashSound(S, t + 0.1); }
-    else if (k === "spit") { contact(S, t, 0.6, 0.35, 0); contact(S, t + 0.18, 0.4, 0.5, 0); }
+    else if (k === "spit") { voice("regurge"); } /* Bobby's own squirt recording */
     else if (k === "haul") { chainSound(S, t, 0.22); chainSound(S, t + 0.32, 0.45); contact(S, t + 0.62, 0.8, 0.6, 0); }
     else if (k === "swap" && move.jester) { contact(S, t, 1.3, 0.5, 0); contact(S, t + 0.12, 1.6, 0.45, 0); }
     else if (k === "cleanse") { chimeNote(S, t, 880, 0.9); chimeNote(S, t + 0.08, 1318.5, 0.7); chimeNote(S, t + 0.16, 1760, 0.5); }
@@ -5855,7 +5855,7 @@ if (typeof document !== "undefined") {
   /* Announcer voice lines (Bobby's recordings: pitched down a touch,
      short dark reverb), played with the callout. */
   /* Voice lines live in assets/voice/. Each is fetched once at load so it plays on time. */
-  var VO_SRC = { hysterical: "assets/voice/vo3-hysterical.mp3", slimed: "assets/voice/vo3-slimed.mp3", amused: "assets/voice/vo3-amused.mp3", stun: "assets/voice/vo3-stunned.mp3", distract: "assets/voice/vo3-distracted.mp3", heave: "assets/voice/broth-light-touch.mp3", shield: "assets/voice/shield-block.mp3", pin: "assets/voice/vo3-pinned.mp3", stone: "assets/voice/vo3-petrified.mp3", fear: "assets/voice/fear-me.mp3", bird: "assets/voice/birdsong.mp3", sac: "assets/voice/vo3-sacrifice.mp3", fall: "assets/voice/vo3-banished.mp3", corner: "assets/voice/vo3-cornered.mp3" };
+  var VO_SRC = { regurge: "assets/voice/guhlug-squirt.mp3", hysterical: "assets/voice/vo3-hysterical.mp3", slimed: "assets/voice/vo3-slimed.mp3", amused: "assets/voice/vo3-amused.mp3", stun: "assets/voice/vo3-stunned.mp3", distract: "assets/voice/vo3-distracted.mp3", heave: "assets/voice/broth-light-touch.mp3", shield: "assets/voice/shield-block.mp3", pin: "assets/voice/vo3-pinned.mp3", stone: "assets/voice/vo3-petrified.mp3", fear: "assets/voice/fear-me.mp3", bird: "assets/voice/birdsong.mp3", sac: "assets/voice/vo3-sacrifice.mp3", fall: "assets/voice/vo3-banished.mp3", corner: "assets/voice/vo3-cornered.mp3" };
   var voRaw = {}, voBuf = {};
   if (typeof fetch === "function") { Object.keys(VO_SRC).forEach(function (k) { voRaw[k] = fetch(VO_SRC[k]).then(function (r) { return r.arrayBuffer(); }).catch(function () { return null; }); }); }
   function voice(kind) {
