@@ -27,6 +27,12 @@ Last updated: 2026-12-22. This file is kept current by Claude after every change
 - **The Neverbourne, of the Eldspoke** (Stilltongue, passive: petrify is fear that turns enemies to stone) (control): leaps in an L over anything. Enemies straight beside it turn to stone (petrified: can't move or act) until it leaves; Neverbourne, Mages and Empresses are immune. A pinned Neverbourne can't petrify. It never pushes, pulls or shoots.
 - **Gargoyle** (assassin/utility): steps 1, shoves 1, jumps exactly 2 in a straight line over a piece (never over the Spyre). Pulls: steps back and the piece takes his square. **Sacrifice**: only straight back: with the drop (edge, gap or open Spyre) directly behind him, he falls back and drags the enemy directly in front of him down too.
 
+- **Roster names (Dec 29-30)**: Empress (Eraleen for light, Athol for dark), Mythas Godshield (Templar), Wermclaw of the Ravenspear (Vanguard), Drumm The Last Dimlit (Broth/Brute), Birdsong The Heartstring, Lorkiel The Forscribe (Mage), Nerborn of the Eldspoke (Neverbourne/Wraith), Bembaat from the Shadowbyss (Gargoyle). Internal type ids are unchanged.
+- **Army picks (character select before every game)**: each side may swap Birdsong for **Raster, The Pullchain** and/or Lorkiel for **Loon, The Tilted Gaggery**.
+- **Raster, The Pullchain** (Harpooner): steps 1, shoves 1. **Reel In**: his chain flies down a straight or diagonal line, hooks the first piece (needs at least one empty square between) and drags it 1 square toward him, friend or foe. Can drag an enemy into the open Spyre, never an ally. Mythas and enemy Walls block the hook. No stun (a stun was tried and made going first too strong; the code is kept).
+- **Loon, The Tilted Gaggery** (Jester): steps 1, shoves 1. **Amused** (passive): enemies straight beside him are laughing too hard to use their special (no shot, chain, charge, Recall/swap, raise, double shove, sacrifice/pull; Nerborn can't petrify) until they step away. A pinned Loon amuses no one. **Last Laugh**: the piece that kills him is Amused and can't do anything on its next move.
+- Statuses show as a neon green line on the piece card (Amused, Pinned, Petrified, Cornered). Commentator lines (Bobby's own processed files, never re-processed): Pinned, Petrified, Sacrifice, Banished, Cornered, Amused; Stunned and Distracted recorded and kept for future pieces ("Distracted" is reserved for a thief/pickpocket).
+
 ## Modes and features
 - vs computer: **Squire** (easy, older brain), **Knight** (trained brain, 2 moves ahead), **Sovereign** (trained brain, 3 moves ahead, brutal). Planned: one Play button with a hidden rating and ranks that adapt to the player.
 - Pass-and-play, online rooms with chat, 21 puzzles, How to play with diagrams.
@@ -47,6 +53,7 @@ Last updated: 2026-12-22. This file is kept current by Claude after every change
 - See IDEAS.md: Chaos mode with champion select (Hellfire cannon in the Mage slot, Grappling goblin in a Gargoyle slot), adaptive ranked ladder, scripted trash talk from computer personalities, a game-health report in the trainer.
 
 ## Recent changes (newest first)
+- Dec 30: roster shipped: renames, character select, Raster (Reel In) and Loon (Amused + Last Laugh), card status line, Bobby's commentator files. Bots: new army vs original about even (13/24 with no stun).
 - Dec 22 playtest (Bobby vs Dam): strong chess-like tension; players pull pieces in during the 5 moves before the collapse; no piece fell until after it. Protect this feeling.
 - Dec 22: Notion Spyre section organized (Start here, AI Handoff, Assets; Rulebook and Decision log brought current).
 - Dec 22: this brief added so ChatGPT, Muse and Claude all start from the same picture.

@@ -10,7 +10,7 @@
 var ALL_DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
 var ORTHO_DIRS = [[-1,0],[0,-1],[0,1],[1,0]];
 var DIAG_DIRS = [[-1,-1],[-1,1],[1,-1],[1,1]];
-var NAME = { crumble:"the crumbling edge", wraith:"Neverbourne", archer:"Birdsong", gargoyle:"Gargoyle", highguard:"Templar", spear:"Spear", wall:"Wall", mage:"Mage", queen:"Empress", infantry:"Vanguard", brute:"Broth" };
+var NAME = { crumble:"the crumbling edge", wraith:"Nerborn", archer:"Birdsong", gargoyle:"Bembaat", highguard:"Mythas", spear:"Spear", wall:"Wall", mage:"Lorkiel", queen:"Empress", infantry:"Wermclaw", brute:"Drumm", harpoon:"Raster", jester:"Loon" };
 var GUARD_LINE = ["gargoyle","archer","spear","highguard","wall","highguard","spear","archer","gargoyle"];
 
 /* The tower keeps crumbling: every CRUMBLE_EVERY half-moves (20 moves
@@ -145,6 +145,26 @@ function mageWard(board, r, c) {
   return null;
 }
 function warded(board, r, c) { return !!linkedMage(board, r, c) || !!mageWard(board, r, c); }
+/* Loon, the Tilted Gaggery (Dec 30): Distracted. An enemy straight beside
+   an enemy Loon can't use its special (it can still step and shove); it's
+   free the moment it steps away. A pinned or stunned Loon distracts no one. */
+var REEL_STUN = false; /* Dec 30, Bobby: Raster pulls, no stun (going first was worth too much). Stun code kept for reuse. */
+function distracted(board, r, c, color) {
+  for (var di = 0; di < 4; di++) {
+    var dr2 = r + [1, -1, 0, 0][di], dc2 = c + [0, 0, 1, -1][di];
+    if (inside(dr2, dc2) && board[dr2][dc2] && board[dr2][dc2].type === "jester" && board[dr2][dc2].color !== color && !board[dr2][dc2].pinned) { return true; }
+  }
+  return false;
+}
+function specialMove(q, m) {
+  var k = m.kind;
+  if (k === "shoot" || k === "haul" || k === "raise" || k === "sacrifice" || k === "stomp" || k === "cleanse" || k === "draw") { return true; }
+  if (q.type === "highguard" && k === "swap") { return true; }          /* Recall and swap */
+  if (q.type === "infantry" && (m.charge || (k === "move" && Math.max(Math.abs(m.toR - m.fromR), Math.abs(m.toC - m.fromC)) > 1))) { return true; } /* the charge */
+  if (q.type === "brute" && k === "push" && m.line && m.line.length > 1) { return true; } /* shoving two */
+  if (q.type === "gargoyle" && k === "pull") { return true; }
+  return false;
+}
 function haunted(board, r, c, color, depth) {
   var p0 = board[r][c];
   if (p0 && (p0.type === "wraith" || p0.type === "wall" || p0.type === "queen" || p0.type === "mage")) { return false; } /* the Mage is immune too */ /* Wraiths, Walls and the Empress (who never moves anyway) are never petrified */
@@ -152,7 +172,7 @@ function haunted(board, r, c, color, depth) {
   for (var hi = 0; hi < 4; hi++) {
     var hr = r + [1, -1, 0, 0][hi], hc = c + [0, 0, 1, -1][hi];
     if (inside(hr, hc) && board[hr][hc] && board[hr][hc].type === "wraith") {
-      if (board[hr][hc].color !== color && !board[hr][hc].pinned) { enemyWraith = true; } /* a pinned Wraith can't petrify */
+      if (board[hr][hc].color !== color && !board[hr][hc].pinned && !distracted(board, hr, hc, board[hr][hc].color)) { enemyWraith = true; } /* a pinned (or distracted) Wraith can't petrify */
     }
   }
   return enemyWraith && !warded(board, r, c, color, depth);
@@ -427,6 +447,31 @@ function baseMoves(board, color) {
       }
       /* Gargoyle on the edge: any square around him is off the board. */
       var gEdge = false;
+      /* Raster, the Pullchain (Dec 29; Harpooner, swaps in for Birdsong).
+         Reel In (Dec 30, Bobby: pull one and stun): his chain flies down a
+         straight or diagonal line and hooks the first piece (at least one
+         empty square away), dragging it one square toward him. An enemy is
+         stunned there (loses its next turn); an ally is just pulled to safety.
+         Mythas's shield turns an enemy hook, and an enemy Wall can't be
+         hauled. An enemy can be dragged into the open Spyre; an ally never.
+         He stays put. */
+      if (p.type === "harpoon") {
+        for (i = 0; i < ALL_DIRS.length; i++) {
+          dr = ALL_DIRS[i][0]; dc = ALL_DIRS[i][1];
+          for (var hk = 1; inside(r + dr * hk, c + dc * hk); hk++) {
+            var ht = board[r + dr * hk][c + dc * hk];
+            if (!ht) { continue; }
+            if (hk === 1) { break; }
+            var hBlock = function (q) { return (q.type === "highguard" || q.type === "wall") && q.color !== color; };
+            if (hBlock(ht)) { break; }
+            var hR = r + dr * (hk - 1), hC = c + dc * (hk - 1), hFalls = drop(hR, hC);
+            if (hFalls && ht.color === color) { break; }
+            var l1 = [{ r: r + dr * hk, c: c + dc * hk, type: ht.type, color: ht.color }];
+            moves.push({ fromR: r, fromC: c, toR: hR, toC: hC, kind: "haul", targetR: l1[0].r, targetC: l1[0].c, dirR: -dr, dirC: -dc, falls: hFalls, line: l1, friendly: ht.color === color });
+            break;
+          }
+        }
+      }
       if (p.type === "gargoyle") { for (i = 0; i < ALL_DIRS.length; i++) { if (drop(r + ALL_DIRS[i][0], c + ALL_DIRS[i][1])) { gEdge = true; } } }
       /* Actions against adjacent pieces. */
       for (i = 0; i < ALL_DIRS.length; i++) {
@@ -450,6 +495,7 @@ function baseMoves(board, color) {
         if (p.type === "highguard" && target.color === color && target.type === "queen") {
           moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, kind: "swap" });
         }
+        /* Loon's Punchline swap was retired Dec 30: Distracted is his power now. */
         /* Own Wall: any friendly piece except the Empress (who never
            moves) can push its own adjacent Wall 1 square directly away
            into an empty square, never off the board, advancing into
@@ -530,6 +576,8 @@ function baseMoves(board, color) {
       }
     }
   }
+  /* Distracted: a piece beside an enemy Loon loses its special moves. */
+  moves = moves.filter(function (m) { var q = board[m.fromR][m.fromC]; return !(q && specialMove(q, m) && distracted(board, m.fromR, m.fromC, q.color)); });
   /* Promotion: a Vanguard that ends his move on the far edge becomes any
      piece but the Empress. Each choice is its own move. */
   var farRow = color === "w" ? RING : 8 - RING, promoted = []; /* the current far edge */
@@ -576,7 +624,7 @@ function legalMoves(board, color) {
     ms = ms.filter(function (m) {
       if (m.kind === "swap") { return !(m.toR === pq.r && m.toC === pq.c); }
       if (m.kind === "pull") { return !(m.targetR === pq.r && m.targetC === pq.c); }
-      if (m.kind === "push" && m.line) { return !m.line.some(function (d) { return d.r === pq.r && d.c === pq.c; }); }
+      if ((m.kind === "push" || m.kind === "haul") && m.line) { return !m.line.some(function (d) { return d.r === pq.r && d.c === pq.c; }); }
       return true;
     });
   }
@@ -611,8 +659,23 @@ function applyMove(board, move) {
       var q = nb[r][c];
       /* A pin lasts until the shooter's next move is done: clear the pins
          this side put on enemy pieces last turn. */
-      if (q && q.pinned && q.color !== color) { var u = {}; for (var k in q) { if (k !== "pinned") { u[k] = q[k]; } } nb[r][c] = u; }
+      if (q && q.pinned && q.color !== color && !q.amused) { var u = {}; for (var k in q) { if (k !== "pinned" && k !== "stun" && k !== "stunFrom") { u[k] = q[k]; } } nb[r][c] = u; }
+      /* Last Laugh: an Amused piece sat out this move of its own side; now it's free. */
+      else if (q && q.amused && q.color === color) { var ua = {}; for (var ka in q) { if (ka !== "pinned" && ka !== "amused") { ua[ka] = q[ka]; } } nb[r][c] = ua; }
     }
+  }
+  /* Reel In: an enemy dragged in (and still on the board) is stunned. A stun
+     is a pin under another name (same rules, same length); "stun" only
+     changes how it looks and reads. Allies are never stunned. */
+  /* Loon's Last Laugh (Dec 30, Bobby): the enemy piece that kills him laughs
+     so hard it can't do anything on its side's next move. */
+  if (res.fallen && res.fallen.type === "jester" && res.fallen.color !== color) {
+    var kr = move.fromR, kc = move.fromC, km = nb[move.toR] && nb[move.toR][move.toC];
+    if (km && km.color === color && km.type === board[move.fromR][move.fromC].type && !(nb[kr][kc] && nb[kr][kc].type === km.type && nb[kr][kc].color === color)) { kr = move.toR; kc = move.toC; }
+    if (nb[kr][kc] && nb[kr][kc].color === color && nb[kr][kc].type !== "queen") { nb[kr][kc] = Object.assign({}, nb[kr][kc], { pinned: true, amused: true }); }
+  }
+  if (REEL_STUN && move.kind === "haul" && !res.fallen && nb[move.toR][move.toC] && nb[move.toR][move.toC].color !== color) { /* off (Dec 30): the stun made the first pull too strong */
+    nb[move.toR][move.toC] = Object.assign({}, nb[move.toR][move.toC], { pinned: true, stun: true, stunFrom: { r: move.fromR, c: move.fromC } }); /* stunFrom: where the chain holds it from */
   }
   if (move.kind === "shoot") {
     var sdd = move.dist === undefined ? 1 : move.dist; /* 0, 1, or 2 (Spyre fire) */
@@ -639,6 +702,14 @@ function applyMoveRaw(board, move) {
     next[move.fromR][move.fromC] = pulled;
     next[move.toR][move.toC] = mover;
     return { board: next, fallen: null };
+  }
+  if (move.kind === "haul") {
+    var hl = move.line, ha = next[hl[0].r][hl[0].c], hb = hl[1] ? next[hl[1].r][hl[1].c] : null;
+    next[hl[0].r][hl[0].c] = null; if (hl[1]) { next[hl[1].r][hl[1].c] = null; }
+    if (drop(move.toR, move.toC)) { fallen = ha; }
+    else { next[move.toR][move.toC] = ha; }
+    if (hb) { next[hl[0].r][hl[0].c] = hb; }
+    return { board: next, fallen: fallen };
   }
   if (move.kind === "swap") {
     next[move.fromR][move.fromC] = next[move.toR][move.toC];
@@ -709,7 +780,7 @@ function winnerOf(board) {
   if (!queenPos(board, "w")) { return "b"; }
   return null;
 }
-var CODE = { wraith:"r", archer:"a", gargoyle:"g", highguard:"h", spear:"s", wall:"w", mage:"m", queen:"q", infantry:"i", brute:"b" };
+var CODE = { harpoon:"k", jester:"j", wraith:"r", archer:"a", gargoyle:"g", highguard:"h", spear:"s", wall:"w", mage:"m", queen:"q", infantry:"i", brute:"b" };
 function boardKey(board, turn) {
   var s = turn + (board[9] && board[9].length ? "o" + board[9].join(".") : "");
   for (var r = 0; r < 9; r++) {
@@ -725,7 +796,7 @@ function boardKey(board, turn) {
    score: material, Empress distance from the edge, advance. */
 /* Full-range Archer is the strongest guard: it threatens the Empress from
    across the board, so the computer values keeping / removing one. */
-var VALUE = { wraith: 35, archer: 50, gargoyle: 30, highguard: 40, spear: 25, wall: 35, mage: 40, queen: 0, infantry: 15, brute: 30 };
+var VALUE = { harpoon: 45, jester: 35, wraith: 35, archer: 50, gargoyle: 30, highguard: 40, spear: 25, wall: 35, mage: 40, queen: 0, infantry: 15, brute: 30 };
 function evaluate(board) { useHoles(board); /* from Black's side */
   var wq = queenPos(board, "w"), bq = queenPos(board, "b");
   if (!wq) { return 100000; }
@@ -870,7 +941,7 @@ function simFeatures(board) { useHoles(board);
       }
       if (r >= 3 && r <= 5 && c >= 3 && c <= 5) { f[24] += sg; }
       /* 26 Brute, 27 Wraith: their own material terms (were missing / lumped in). */
-      var ti = p.type === "brute" ? 26 : p.type === "wraith" ? 27 : FEAT_TYPES.indexOf(p.type === "mage" ? "wall" : p.type);
+      var ti = p.type === "brute" ? 26 : p.type === "wraith" ? 27 : FEAT_TYPES.indexOf(p.type === "mage" || p.type === "jester" ? "wall" : p.type === "harpoon" ? "archer" : p.type);
       var keep = onRing && dm ? 1 - 0.9 * dm : 1;
       f[ti] += sg * keep;
       var advR = p.color === "b" ? r : 8 - r;
@@ -886,12 +957,12 @@ function simFeatures(board) { useHoles(board);
     var eq = pc.color === "b" ? wq : bq;
     var d = Math.max(Math.abs(pc.r - eq.r), Math.abs(pc.c - eq.c));
     if (pc.type !== "wall" && d <= 4) {
-      if (pc.type === "archer") { f[13] += sg * (5 - d); } else { f[12] += sg * (5 - d); }
+      if (pc.type === "archer" || pc.type === "harpoon") { f[13] += sg * (5 - d); } else { f[12] += sg * (5 - d); }
     }
     /* Guards beside their own Empress. */
     var oq = pc.color === "b" ? bq : wq;
     if (Math.max(Math.abs(pc.r - oq.r), Math.abs(pc.c - oq.c)) === 1) {
-      var gi = pc.type === "wall" || pc.type === "mage" ? 14 : pc.type === "highguard" ? 15 : pc.type === "gargoyle" ? 16 : 17;
+      var gi = pc.type === "wall" || pc.type === "mage" || pc.type === "jester" ? 14 : pc.type === "highguard" ? 15 : pc.type === "gargoyle" ? 16 : 17;
       f[gi] += sg;
     }
     /* New: enemy pieces already touching an Empress. */
@@ -975,7 +1046,7 @@ function simOrder(board, moves, color) {
     }
     if (m.kind === "shoot") { s += 25; }
     else if (m.kind === "push") { s += 15; }
-    else if (m.kind === "pull") { s += 10; }
+    else if (m.kind === "pull" || m.kind === "haul") { s += 10; }
     m._ord = s;
   });
   moves.sort(function (a, b) { return b._ord - a._ord; });
@@ -1066,7 +1137,7 @@ function playableMoves(board, color, seen) {
   });
 }
 
-var HELMFALL = { setRaisePool: function (p) { RAISE_POOL = p; }, fallenTypes: fallenTypes, setExt: function (v) { SEARCH_EXT = !!v; }, haunted: haunted, setPyre: function (v) { PYRE_LIT = !!v; }, PYRE_AT: 60, simFeatures: simFeatures, setW: function (w) { EVAL_W = w.slice(); }, getW: function () { return EVAL_W.slice(); }, setSearchPly: function (v) { SEARCH_PLY = v; }, crumble: crumble, setRing: function (v) { RING = v; },
+var HELMFALL = { REEL_STUN: REEL_STUN, distracted: distracted, setRaisePool: function (p) { RAISE_POOL = p; }, fallenTypes: fallenTypes, setExt: function (v) { SEARCH_EXT = !!v; }, haunted: haunted, setPyre: function (v) { PYRE_LIT = !!v; }, PYRE_AT: 60, simFeatures: simFeatures, setW: function (w) { EVAL_W = w.slice(); }, getW: function () { return EVAL_W.slice(); }, setSearchPly: function (v) { SEARCH_PLY = v; }, crumble: crumble, setRing: function (v) { RING = v; },
   getRing: function () { return RING; }, CRUMBLE_EVERY: CRUMBLE_EVERY, MAX_RING: MAX_RING,
   legalMoves: legalMoves, playableMoves: playableMoves, applyMove: applyMove,
   initialBoard: initialBoard, emptyBoard: emptyBoard, winnerOf: winnerOf,

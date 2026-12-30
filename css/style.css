@@ -1705,3 +1705,78 @@ body.skin-frozen .sq.corner .coord, body.skin-frozen .sq.gone .coord { color: #6
   @keyframes ydShade { 0% { opacity: 0; } 18% { opacity: 1; } 82% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes ydText { 0% { opacity: 0; transform: scale(0.94); } 35% { opacity: 1; } 100% { opacity: 1; transform: scale(1.04); } }
   @keyframes diedIn { 0% { opacity: 0; transform: scale(0.96); } 100% { opacity: 1; transform: scale(1); } }
+  /* Dec 29: Rastor Karp's chain */
+  .fxChain { position: absolute; height: 8px; margin-top: -4px; transform-origin: 0 50%; z-index: 7; pointer-events: none; }
+  .fxChain i { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 2px, #d9d2c4 2px 5px, #6f675b 5px 6px, transparent 6px 8px); border-radius: 4px; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.7)); }
+  .fxChain b { position: absolute; right: -6px; top: -4px; width: 0; height: 0; border-left: 14px solid #e8e2d4; border-top: 8px solid transparent; border-bottom: 8px solid transparent; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.6)); }
+  /* Dec 29: army picks */
+  #titleScreen #tsArmy { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 8px; }
+  #titleScreen #tsArmy .tsArmyLbl { font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: #8a7350; }
+  #titleScreen #tsArmy .tsToggle { display: flex; border: 1px solid #8a6a32; border-radius: 999px; overflow: hidden; }
+  #titleScreen #tsArmy button { padding: 6px 12px; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: #a8916a; background: none; border: 0; }
+  #titleScreen #tsArmy button.on { background: rgba(200,150,60,0.22); color: #fff0cc; text-shadow: 0 0 8px rgba(255,180,60,0.6); }
+  #nsArmy { margin: 4px 0 10px; text-align: center; }
+  #nsArmy p { margin: 10px 0 4px; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.75; }
+  #nsArmy .nsToggle { display: inline-flex; margin: 3px; border: 1px solid #8a6a32; border-radius: 999px; overflow: hidden; }
+  #nsArmy button { padding: 6px 11px; font-size: 13px; background: none; border: 0; color: #c9b48c; }
+  #nsArmy button.on { background: rgba(200,150,60,0.25); color: #fff0cc; }
+
+/* Stunned (Dec 30): Rastor Karp's Reel In. Same rules as a pin, but no red
+   pillar: the piece reels, dimmed and wobbling, until its turn passes. */
+.piece.stunned { animation: stunWobble 0.9s ease-in-out 0.62s infinite; filter: saturate(0.55) brightness(0.85); }
+@keyframes stunWobble { 0%,100% { rotate: 0deg; } 25% { rotate: -9deg; } 75% { rotate: 9deg; } }
+@media (prefers-reduced-motion: reduce) { .piece.stunned { animation: none; } }
+
+/* Character select (Dec 30) */
+#charSelect { position: fixed; inset: 0; z-index: 900; overflow-y: auto; padding: 22px 14px 28px; text-align: center;
+  background: radial-gradient(ellipse at 50% 20%, #2a1e12 0%, #0d0906 70%); color: #e8d7b0; }
+#charSelect[hidden] { display: none; }
+#charSelect .csKick { margin: 0; font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; color: #8a7350; }
+#charSelect h2 { margin: 4px 0 14px; font-size: 24px; letter-spacing: 0.04em; color: #fff0cc; }
+#charSelect .csRow { display: flex; gap: 10px; justify-content: center; margin: 0 auto 12px; max-width: 460px; }
+#charSelect .csCard { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px 12px;
+  border: 1px solid #4a3a22; border-radius: 10px; background: rgba(255,240,200,0.03); color: inherit; opacity: 0.55; transition: opacity .15s, border-color .15s, transform .15s; }
+#charSelect .csCard.on { opacity: 1; border-color: #d8a347; box-shadow: 0 0 18px rgba(255,180,60,0.25) inset; transform: translateY(-2px); }
+#charSelect .csCard img { width: 72px; height: 72px; image-rendering: pixelated; margin-bottom: 4px; }
+#charSelect .csCard b { font-size: 16px; color: #fff0cc; }
+#charSelect .csCard i { font-size: 11px; color: #a8916a; }
+#charSelect .csCard em { margin-top: 6px; font-style: normal; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #e0a64a; }
+#charSelect .csCard small { font-size: 12px; line-height: 1.3; color: #c9b48c; }
+#charSelect #csGo { display: block; margin: 16px auto 8px; padding: 10px 40px; font-size: 16px; letter-spacing: 0.2em; text-transform: uppercase;
+  border: 1px solid #d8a347; border-radius: 999px; background: rgba(200,150,60,0.2); color: #fff0cc; }
+#charSelect #csBack { background: none; border: 0; color: #8a7350; font-size: 13px; }
+
+/* Distracted (Dec 30): beside an enemy Loon. A slow head-turn and a faint
+   gold shimmer: it can still move, just no special. */
+.piece.distracted { animation: distractLook 2.4s ease-in-out infinite; filter: sepia(0.35) saturate(0.8); }
+@keyframes distractLook { 0%,60%,100% { rotate: 0deg; } 70% { rotate: -6deg; } 85% { rotate: 6deg; } }
+@media (prefers-reduced-motion: reduce) { .piece.distracted { animation: none; } }
+
+/* Held chain (Dec 30): Rastor's chain stays taut on a stunned piece. */
+.fxChainHold { z-index: 6; opacity: 0; animation: chainHoldIn 0.15s ease-out var(--hold-delay, 0ms) forwards; }
+.fxChainHold i { animation: chainTaut 1.1s ease-in-out var(--hold-delay, 0ms) infinite; }
+@keyframes chainHoldIn { to { opacity: 0.95; } }
+@keyframes chainTaut { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-0.6px); } }
+@media (prefers-reduced-motion: reduce) { .fxChainHold, .fxChainHold i { animation: none; opacity: 0.95; } }
+
+/* Amused (Dec 30): Loon's Last Laugh. The killer shakes with laughter. */
+.piece.amused { animation: amusedShake 0.32s steps(2) infinite; filter: saturate(0.6) brightness(1.08); }
+@keyframes amusedShake { 0% { translate: 0 0; rotate: -3deg; } 50% { translate: 0 -2px; rotate: 3deg; } }
+@media (prefers-reduced-motion: reduce) { .piece.amused { animation: none; } }
+
+/* Status badges (Dec 30): top-left of the square, like the shove-safe shield. */
+.stBadge { position: absolute; left: 3%; top: 3%; width: 36%; height: 36%; z-index: 7; pointer-events: none;
+  background: no-repeat center/contain; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5)); animation: stBadgeIn 0.3s cubic-bezier(.2,.9,.3,1.4); }
+#board.flipped .stBadge { transform: rotate(180deg); }
+@keyframes stBadgeIn { 0% { scale: 0.2; opacity: 0; } 100% { scale: 1; opacity: 1; } }
+/* Amused: a laughing comedy mask. */
+.stBadge[data-k="amused"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3.5 4.2C7 2.4 17 2.4 20.5 4.2c.6 7.6-2.4 14.6-8.5 16.8C5.9 18.8 2.9 11.8 3.5 4.2z' fill='%23fff' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M6.6 9.6q1.7-2.4 3.4 0M14 9.6q1.7-2.4 3.4 0' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round'/%3E%3Cpath d='M7 12.6q5 6.2 10 0z' fill='%23000' stroke='%23000' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+
+/* Card status line (Dec 30): neon green with a touch of blue, so it pops. */
+#pieceCard .pcRow.pcStatus { --st: #2bffb4; margin: 1px -6px 3px; padding: 4px 6px; border-radius: 6px; border-bottom-color: transparent;
+  background: linear-gradient(90deg, rgba(43,255,180,0.2), rgba(43,255,180,0.04)); box-shadow: inset 0 0 0 1px rgba(43,255,180,0.6), 0 0 12px rgba(43,255,180,0.35);
+  animation: pcStatusIn 0.35s ease-out; }
+#pieceCard .pcRow.pcStatus .pcIco { color: var(--st); filter: drop-shadow(0 0 4px var(--st)); }
+#pieceCard .pcRow.pcStatus b { color: var(--st); text-shadow: 0 0 6px rgba(43,255,180,0.7); }
+#pieceCard .pcRow.pcStatus small { color: #d8fff0; }
+@keyframes pcStatusIn { 0% { opacity: 0; transform: translateY(-3px); } 100% { opacity: 1; transform: none; } }
