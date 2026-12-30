@@ -6555,7 +6555,7 @@ if (typeof document !== "undefined") {
     if (!spitBtn) {
       spitBtn = document.createElement("button"); spitBtn.type = "button"; spitBtn.id = "spitBtn";
       spitBtn.setAttribute("aria-label", "Spit: show where Gimple's slime can land");
-      spitBtn.innerHTML = '<span class="sbIco">' + ACT_ICON.spit + '</span><span class="sbTxt">Spit</span>';
+      spitBtn.innerHTML = '<span class="sbIco">' + ACT_ICON.spit + '</span>';
       spitBtn.addEventListener("click", function (e) {
         e.stopPropagation(); if (!selected) { return; }
         spitMode = spitOn() ? null : { r: selected.r, c: selected.c, ply: ply };
@@ -6564,9 +6564,8 @@ if (typeof document !== "undefined") {
       boardEl.appendChild(spitBtn);
     }
     var Ssq = boardEl.clientWidth / 9, r = selected.r, c = selected.c, fl = boardEl.classList.contains("flipped");
-    spitBtn.style.left = ((c + 0.5) * Ssq) + "px"; spitBtn.style.top = ((r + (fl ? 1.02 : -0.02)) * Ssq) + "px"; /* on the top edge of his square, as seen on screen */
+    spitBtn.style.left = ((c + (fl ? 0.16 : 0.84)) * Ssq) + "px"; spitBtn.style.top = ((r + (fl ? 0.84 : 0.16)) * Ssq) + "px"; /* his top-right corner, as seen on screen, like the Raise button */
     spitBtn.classList.toggle("on", spitOn());
-    spitBtn.querySelector(".sbTxt").textContent = spitOn() ? "Back" : "Spit";
     spitBtn.hidden = false;
   }
   /* Raise: an arrow button above your selected Lorkiel when one of your pieces
