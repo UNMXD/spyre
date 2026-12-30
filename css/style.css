@@ -1848,3 +1848,13 @@ body.skin-frozen .sq.corner .coord, body.skin-frozen .sq.gone .coord { color: #6
 #pieceList .pcBig > :first-child svg { width: 100%; height: 100%; display: block; }
 #pieceList .pcBig span:last-child { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.7; }
 #pieceList details[open] .pcBig > :first-child { animation: csPop 0.35s cubic-bezier(.2,.9,.3,1.5); }
+
+/* Raster's chain (Dec 30, Bobby): real chain links and a barbed harpoon head at the end. */
+.fxChain { height: 10px; margin-top: -5px; }
+.fxChain i { background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'><rect x='7.2' y='3.5' width='9.6' height='3' rx='1.5' fill='%23958c7c' stroke='%23231d16' stroke-width='0.9'/><ellipse cx='4.6' cy='5' rx='3.9' ry='3.3' fill='none' stroke='%23231d16' stroke-width='2.8'/><ellipse cx='4.6' cy='5' rx='3.9' ry='3.3' fill='none' stroke='%23d8d1c1' stroke-width='1.3'/></svg>") repeat-x left center / 16px 10px; border-radius: 0; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.7)); }
+.fxChain b { right: -20px; top: -5px; width: 30px; height: 20px; border: 0; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 20'><circle cx='3.6' cy='10' r='2.6' fill='none' stroke='%23231d16' stroke-width='2.4'/><circle cx='3.6' cy='10' r='2.6' fill='none' stroke='%23d8d1c1' stroke-width='1.1'/><rect x='5.5' y='8.4' width='8' height='3.2' rx='1' fill='%23a49a88' stroke='%23231d16' stroke-width='1'/><path d='M11.5 10 L9 2.2 L28.5 10 L9 17.8 Z' fill='%23ece6d8' stroke='%23231d16' stroke-width='1.3' stroke-linejoin='round'/><path d='M14 10 L24 10' stroke='%23231d16' stroke-width='0.9' opacity='0.55'/></svg>") no-repeat center / contain; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,0.7)); }
+.fxChain i { right: 16px; }
+.fxChain b { right: -6px; }
+/* Guhlug's slime targets: the soft ring, in slime green (Dec 30). */
+.ring.spit { border-color: rgba(120,220,60,0.75) !important; box-shadow: 0 0 6px rgba(140,230,70,0.55); background: rgba(120,220,60,0.12); }
+.ring.spit { border-color: rgba(120,210,60,0.5) !important; box-shadow: none; background: none; }

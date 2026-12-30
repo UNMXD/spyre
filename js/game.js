@@ -339,7 +339,8 @@ if (typeof document !== "undefined") {
     el.innerHTML = "<i></i><b></b>";
     boardEl.appendChild(el);
     if (el.animate) {
-      el.animate([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)", offset: 0.3 }, { clipPath: "inset(0 0 0 0)", offset: 0.42 }, { clipPath: "inset(0 100% 0 0)" }],
+      /* Dec 30: the chain grows out and reels back, the harpoon riding its tip. */
+      el.animate([{ width: "0px" }, { width: len + "px", offset: 0.3 }, { width: len + "px", offset: 0.42 }, { width: "0px" }],
         { duration: 760, easing: "ease-in-out", fill: "forwards" });
     }
     setTimeout(function () { el.remove(); }, 800);
@@ -2066,7 +2067,18 @@ if (typeof document !== "undefined") {
       else if (m.kind === "pull") { key = m.targetR + "," + m.targetC; marker = "ring pull"; }
       else if (m.kind === "draw") { key = m.targetR + "," + m.targetC; marker = "ring draw"; }
       else if (m.kind === "haul") { key = m.targetR + "," + m.targetC; marker = "ring pull"; }
-      else if (m.kind === "spit") { (m.line || []).forEach(function (q) { var oq = board[q.r][q.c]; if (!(oq && oq.color === turn)) { spitZone[q.r + "," + q.c] = true; } }); return; } /* the green tint is the marker; no ring */
+      else if (m.kind === "spit") {
+        /* Dec 30 (Bobby): like Birdsong's shots. Each slime square gets a ring
+           with the slime badge; where a step is also possible, the pop-up
+           buttons let you choose. Squares with your own pieces are skipped. */
+        (m.line || []).forEach(function (q) {
+          var oq = board[q.r][q.c]; if (oq && oq.color === turn) { return; }
+          var sk = q.r + "," + q.c, bl2 = badges[sk] = badges[sk] || [];
+          if (!bl2.some(function (x) { return x.ic === "spit"; })) { bl2.push({ ic: "spit", rot: 0 }); }
+          markers[sk] = "ring spit" + peekTag; /* green ring; if a step lands here too, the pop-up buttons choose */
+        });
+        return;
+      }
       else if (m.kind === "cleanse") { key = m.targetR + "," + m.targetC; marker = "ring cleanse"; }
       else if (m.kind === "swap") { key = m.toR + "," + m.toC; marker = m.recall ? "ring recallMark" : "ring swap"; }
       /* The sacrifice is a pull over the cliff: same dashed ring. */
@@ -2089,7 +2101,8 @@ if (typeof document !== "undefined") {
         if (!bl.some(function (x) { return x.ic === bic; })) { bl.push({ ic: bic, rot: rot }); }
       }
       marker += peekTag;
-      if (markers[key] && markers[key] !== marker && markers[key].indexOf("recallMark") < 0) { markers[key] = (bic ? "ring tgt" : "ring both") + peekTag; }
+      if (markers[key] && markers[key].indexOf("ring spit") === 0) { /* keep Guhlug's green ring; the buttons sort it out */ }
+      else if (markers[key] && markers[key] !== marker && markers[key].indexOf("recallMark") < 0) { markers[key] = (bic ? "ring tgt" : "ring both") + peekTag; }
       else { markers[key] = marker; }
     });
     /* The last move gets a bold gold frame on its squares (under the pieces). */
@@ -6581,12 +6594,13 @@ if (typeof document !== "undefined") {
   var spitMode = null, spitBtn = null;
   function spitOn() { return !!(spitMode && selected && spitMode.r === selected.r && spitMode.c === selected.c && spitMode.ply === ply); }
   function spitFilter(ms) {
+    return ms; /* Dec 30 (Bobby): no separate spit mode; spit squares show with his moves, like Birdsong's shots */
     if (!ms || !ms.length) { return ms; }
     var on = spitOn();
     return ms.filter(function (m) { return on ? m.kind === "spit" : m.kind !== "spit"; });
   }
   function renderSpitBtn() {
-    var any = selected && selectedMoves.some(function (m) { return m.kind === "spit"; });
+    var any = false; /* button retired (Bobby): spit squares show with his moves */
     var show = any && !pendingChoice && !gameOver && viewIndex === null && !botTurnNow() && !remoteTurnNow();
     if (!show) { if (spitBtn) { spitBtn.hidden = true; } return; }
     if (!spitBtn) {
