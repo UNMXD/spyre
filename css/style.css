@@ -1780,3 +1780,22 @@ body.skin-frozen .sq.corner .coord, body.skin-frozen .sq.gone .coord { color: #6
 #pieceCard .pcRow.pcStatus b { color: var(--st); text-shadow: 0 0 6px rgba(43,255,180,0.7); }
 #pieceCard .pcRow.pcStatus small { color: #d8fff0; }
 @keyframes pcStatusIn { 0% { opacity: 0; transform: translateY(-3px); } 100% { opacity: 1; transform: none; } }
+
+/* Gimple (Dec 30): spit globs, the Stuck look, the spit target ring. */
+.fxSpit { position: absolute; margin: 0; translate: -50% -50%; z-index: 7; pointer-events: none; border-radius: 46% 54% 50% 50% / 55% 48% 52% 45%;
+  background: radial-gradient(circle at 38% 34%, #d8ff9a 0 12%, #8ee04a 30%, #4c9a1c 70%, rgba(60,120,20,0) 72%); filter: drop-shadow(0 2px 3px rgba(0,0,0,0.5)); }
+.piece.stuck { filter: drop-shadow(0 0 5px rgba(140,230,70,0.95)) saturate(0.85); }
+.piece.stuck::before { content: ""; position: absolute; left: 8%; right: 8%; bottom: 2%; height: 26%; z-index: -1; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 40%, rgba(170,240,90,0.95), rgba(80,150,30,0.85) 60%, rgba(60,120,20,0) 72%); }
+.ring.spit { border-color: #8ee04a !important; box-shadow: 0 0 8px rgba(140,230,70,0.8); }
+
+/* Spit preview (Dec 30, Bobby): both squares of every slime line glow green. */
+.sq.spitZone { box-shadow: inset 0 0 0 100vmax rgba(120,220,60,0.32), inset 0 0 14px 4px rgba(150,240,80,0.75); }
+
+/* Slime on the board (Dec 30, Bobby): green goop on every slimed square, piece or not. */
+.slimeGoo { position: absolute; inset: 0; z-index: 2; pointer-events: none; animation: gooIn 0.4s ease-out;
+  background: radial-gradient(ellipse 44% 38% at 50% 58%, rgba(150,235,70,0.95), rgba(90,170,30,0.85) 58%, rgba(70,140,20,0) 74%),
+    radial-gradient(circle at 24% 28%, rgba(165,242,85,0.9) 0 8%, transparent 9%), radial-gradient(circle at 78% 76%, rgba(165,242,85,0.85) 0 7%, transparent 8%),
+    radial-gradient(circle at 74% 24%, rgba(120,210,50,0.8) 0 5%, transparent 6%); }
+@keyframes gooIn { 0% { opacity: 0; transform: scale(0.4); } 100% { opacity: 1; transform: none; } }
+.piece.stuck::before { display: none; }

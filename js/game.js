@@ -15,6 +15,15 @@ if (typeof document !== "undefined") {
     /* Dec 29, from Bobby's icons: Raster's chained harpoon, Loon's jester mask. */
     harpoon:
       '<circle cx="6.6" cy="4.4" r="2.1" fill="none" stroke-width="1.7"/><circle cx="10.1" cy="7.9" r="2.1" fill="none" stroke-width="1.7"/><circle cx="13.6" cy="11.4" r="2.1" fill="none" stroke-width="1.7"/><circle cx="17.1" cy="14.9" r="2.1" fill="none" stroke-width="1.7"/><path d="M17.8 15.6 L22.6 20.4" stroke-width="2.6"/><path d="M34 31 L19.6 26.2 C21.8 25 23 23.8 23.6 22.4 L18.6 19.4 C21.2 18.8 23.4 19.4 24.6 20.6 C25.4 19.4 25.6 17.6 25 15.6 Z"/><path d="M24.2 21.8 L32.4 29.6"' + DETAIL,
+    /* Dec 30: Gimple, the snail beast: eye stalks, a fat slug body, a spiral shell on his back. */
+    slymander:
+      '<path d="M4.8 30.4 C4.4 24.8 8 21.4 12.8 21.2 L27.2 21.6 C32 21.8 34.8 25.6 34.6 30.4 Z"/>' +
+      '<path d="M8.8 21.8 L6.2 11.2" fill="none" stroke-width="2.4"/><path d="M12.6 21.2 L12.4 9.8" fill="none" stroke-width="2.4"/>' +
+      '<circle cx="6" cy="9.2" r="2.5"/><circle cx="12.4" cy="7.9" r="2.5"/>' +
+      '<circle cx="24.8" cy="15.6" r="8.6"/>' +
+      '<path d="M24.8 15.6 C26.6 15.6 26.8 13 24.8 12.8 C22 12.6 21.6 17 24.4 18.2 C28.2 19.8 30.6 15 28.8 11.8"' + DETAIL +
+      '<path d="M7.4 26.2 C9.4 27.6 12 27.6 13.6 26"' + DETAIL +
+      '<path d="M5.6 30.4 C5.8 32.2 7.6 32.2 7.4 30.4"' + DETAIL,
     jester:
       '<path d="M20 13.6 C19.4 10.4 20.6 8 20 5.6" fill="none" stroke-width="2.4"/><path d="M17.6 14 C15.6 11 13.4 9.6 13 7.2" fill="none" stroke-width="2.4"/><path d="M22.4 14 C24.4 11 26.6 9.6 27 7.2" fill="none" stroke-width="2.4"/><path d="M14.6 15.4 C11.8 14 9.4 14.6 8.2 12.4" fill="none" stroke-width="2.4"/><path d="M25.4 15.4 C28.2 14 30.6 14.6 31.8 12.4" fill="none" stroke-width="2.4"/><circle cx="20" cy="4.4" r="2"/><circle cx="12.6" cy="6.2" r="1.9"/><circle cx="27.4" cy="6.2" r="1.9"/><circle cx="7.6" cy="11.6" r="1.9"/><circle cx="32.4" cy="11.6" r="1.9"/><path d="M11.8 16.6 C15.6 14.6 24.4 14.6 28.2 16.6 C28 23.4 24.8 27.8 20 30.4 C15.2 27.8 12 23.4 11.8 16.6 Z"/><path d="M14.2 19.2 C15.6 20.6 17.2 21.2 18.6 21"' + DETAIL.replace("1.6", "2") +
       '<path d="M25.8 19.2 C24.4 20.6 22.8 21.2 21.4 21"' + DETAIL.replace("1.6", "2") +
@@ -352,6 +361,22 @@ if (typeof document !== "undefined") {
     } }
     boardEl.querySelectorAll(".fxChainHold").forEach(function (e) { if (!keep[e.getAttribute("data-k")]) { e.remove(); } });
   }
+  /* Gimple's Spit: green globs arc out along the line and splat. */
+  function spitFx(z) {
+    if (reduceMotion) { return; }
+    var S = boardEl.clientWidth / 9;
+    z.line.forEach(function (sq, i) {
+      var el = document.createElement("div"); el.className = "fxSpit";
+      el.style.left = (sq.c + 0.5) * S + "px"; el.style.top = (sq.r + 0.5) * S + "px"; el.style.width = el.style.height = S * 0.8 + "px";
+      boardEl.appendChild(el);
+      if (el.animate) {
+        el.animate([{ transform: "translate(" + ((z.c - sq.c) * S) + "px," + ((z.r - sq.r) * S) + "px) scale(0.2)", opacity: 0.9 },
+          { transform: "translate(0,0) scale(1.15)", opacity: 1, offset: 0.55 }, { transform: "translate(0,0) scale(1)", opacity: 0 }],
+          { duration: 700 + i * 120, easing: "ease-out", fill: "forwards" });
+      }
+      setTimeout(function () { el.remove(); }, 900 + i * 120);
+    });
+  }
   function mageZap(z) {
     if (reduceMotion) { return; }
     var S = 100 / 9, x1 = (z.c1 + 0.5) * S, y1 = (z.r1 + 0.51) * S, x2 = (z.c2 + 0.5) * S, y2 = (z.r2 + 0.5) * S;
@@ -605,8 +630,8 @@ if (typeof document !== "undefined") {
      square acted on:  -  move   >  push   *  shoot   <  pull
      ~  swap   !  sacrifice.  + a piece fell,  # the Empress fell. */
   var LETTER = { queen: "E", wall: "W", mage: "M", highguard: "T", spear: "S",
-    archer: "A", gargoyle: "G", wraith: "R", infantry: "V", brute: "B", harpoon: "H", jester: "J" };
-  var SIGN = { move: "-", push: ">", shoot: "*", pull: "<", draw: "<<", haul: "<<", stomp: "o", swap: "~", sacrifice: "!", raise: "^" };
+    archer: "A", gargoyle: "G", wraith: "R", infantry: "V", brute: "B", harpoon: "H", jester: "J", slymander: "X" };
+  var SIGN = { spit: "%", move: "-", push: ">", shoot: "*", pull: "<", draw: "<<", haul: "<<", stomp: "o", swap: "~", sacrifice: "!", raise: "^" };
   function sqName(r, c) { return "abcdefghi"[c] + (9 - r); }
   function notate(move, type, fallen) {
     var tr = move.targetR !== undefined ? move.targetR : move.toR;
@@ -746,7 +771,7 @@ if (typeof document !== "undefined") {
      picks on the names screen; online each phone sends its own; the
      computer and puzzles use the classic army. */
   var LOADOUT_KEY = "spyreLoadout";
-  function cleanLo(o) { o = o || {}; return { archer: o.archer === "harpoon" ? "harpoon" : "archer", mage: o.mage === "jester" ? "jester" : "mage" }; }
+  function cleanLo(o) { o = o || {}; return { archer: o.archer === "harpoon" ? "harpoon" : "archer", mage: o.mage === "jester" ? "jester" : "mage", brute: o.brute === "slymander" ? "slymander" : "brute" }; }
   var myLoadout = cleanLo((function () { try { return JSON.parse(localStorage.getItem(LOADOUT_KEY) || "null"); } catch (e) { return null; } })());
   var passLoB = cleanLo(null);
   function saveLo() { try { localStorage.setItem(LOADOUT_KEY, JSON.stringify(myLoadout)); } catch (e) {} }
@@ -763,6 +788,7 @@ if (typeof document !== "undefined") {
       var lo = loadoutFor(p.color); if (!lo) { continue; }
       if (p.type === "archer" && lo.archer === "harpoon") { b[r][c] = Object.assign({}, p, { type: "harpoon" }); }
       else if (p.type === "mage" && lo.mage === "jester") { b[r][c] = Object.assign({}, p, { type: "jester" }); }
+      else if (p.type === "brute" && lo.brute === "slymander") { b[r][c] = Object.assign({}, p, { type: "slymander" }); }
     } }
   }
   function reset() {
@@ -976,9 +1002,10 @@ if (typeof document !== "undefined") {
     setTimeout(function () { g.remove(); }, 1400);
   }
   /* ---- Callouts ---- */
-  var CO_COLOR = { raise: "#5ee68f", spyre: "#c58aff", pin: "#ff3d1f", stone: "#7fe3c6", fall: "#b48cff", burn: "#d29aff", sac: "#d84cff",
+  var CO_COLOR = { slime: "#8ef03c", raise: "#5ee68f", spyre: "#c58aff", pin: "#ff3d1f", stone: "#7fe3c6", fall: "#b48cff", burn: "#d29aff", sac: "#d84cff",
     queen: "#ff2424", crumble: "#d8b46a", level: "#ffd24a", recall: "#fff2b8", balance: "#e8f3ff", tide: "#38d0e8", void: "#c9c3d6", fed: "#c58aff" };
   var CO_GRAD = {
+    slime:   ["#eaffc8", "#7fe830", "#2f6a0c"], /* Dec 30: Gimple's "Slimed!" in goopy green */
     pin:     ["#ffc2a8", "#ff3b24", "#8c0a0a"],
     stone:   ["#eafff8", "#5ee3c2", "#16756a"],
     fall:    ["#f2e2ff", "#a46bff", "#3e1690"],
@@ -1042,7 +1069,7 @@ if (typeof document !== "undefined") {
     el.style.left = Math.round(br.left + br.width / 2) + "px";
     el.style.width = Math.round(Math.min(br.width + 40, window.innerWidth)) + "px";
     el.hidden = false;
-    var voKey = title === "Cornered!" ? "corner" : title === "Amused!" ? "amused" : title === "Stunned!" ? "stun" : title === "Distracted!" ? "distract" : kind;
+    var voKey = title === "Cornered!" ? "corner" : title === "Amused!" ? "amused" : title === "Slimed!" ? "slimed" : title === "Stunned!" ? "stun" : title === "Distracted!" ? "distract" : kind;
     voice(voKey);
     if (kind === "fall" || kind === "burn" || kind === "fed" || kind === "queen" && /fallen|Spyre feeds|chosen/.test(title)) { setTimeout(function () { spyreStrike(true); }, 60); }
     if ((kind === "stone" || kind === "pin") && !reduceMotion) {
@@ -1253,6 +1280,13 @@ if (typeof document !== "undefined") {
       else if (lead === 0 && !T.bal[x]) { T.bal[x] = 1; callout("balance", "Balance restored!", ""); }
     });
   }
+  /* Pieces stuck in Gimple's slime, keyed by piece id (they can move squares). */
+  var stuckBefore = {};
+  function stuckSet(b) {
+    var o = {};
+    for (var r = 0; r < 9; r++) { for (var c = 0; c < 9; c++) { var q = b[r][c]; if (q && HELMFALL.stuckAt(b, r, c, q.color)) { o[q.color + (q.id || (q.type + r + c))] = { r: r, c: c, p: q }; } } }
+    return o;
+  }
   function moveCallout(move, mover, fallen, burned, stonesBefore, crumbled) {
     if (fallen && fallen.type === "queen") { queenCallout(fallen, burned ? "burn" : "fall"); return; }
     var cq = (crumbled || []).filter(function (f) { return f.type === "queen"; })[0];
@@ -1264,6 +1298,11 @@ if (typeof document !== "undefined") {
     if (move.recall && !fallen) { callout("recall", "Recalled!", "", !hitsMe(mover)); return; }
     if (move.kind === "sacrifice" && fallen) {
       callout("sac", "Sacrifice!", "Bembaat takes " + whose(fallen).replace(/^Your/, "your").replace(/^Their/, "their") + " down with him.", sm); return;
+    }
+    if (move.kind === "spit") {
+      var stk = move.line.filter(function (q2) { var x = board[q2.r][q2.c]; return x && x.color !== mover.color && HELMFALL.stuckAt(board, q2.r, q2.c, x.color); }).length; /* enemies only */
+      if (stk) { callout("slime", "Slimed!", (stk === 2 ? "Two pieces are" : "A piece is") + " stuck in Gimple's slime.", !hitsMe(mover)); return; }
+      return; /* slime on empty squares or only allies: no call, no announcer */
     }
     if (fallen && fallen.type === "jester") {
       for (var ar = 0; ar < 9; ar++) { for (var ac = 0; ac < 9; ac++) { var ap = board[ar][ac];
@@ -1289,6 +1328,11 @@ if (typeof document !== "undefined") {
           return;
         }
       } }
+    }
+    /* Dec 30 (Bobby): a piece shoved, pulled or reeled into the slime is Slimed! too. */
+    if (move.kind !== "spit") {
+      var nowStuck = stuckSet(board), newSt = Object.keys(nowStuck).filter(function (k) { return !stuckBefore[k]; });
+      if (newSt.length) { var ns = nowStuck[newSt[0]].p; callout("slime", "Slimed!", whose(ns) + " is stuck in Gimple's slime.", !hitsMe(ns)); return; }
     }
     /* Loon steps up: name the first enemy he distracts. */
     if (mover.type === "jester") {
@@ -1747,14 +1791,14 @@ if (typeof document !== "undefined") {
      its role and every move it can make, taken from How to play. Light and
      dark armies each get their own palette. Portraits are 20x20 maps (left
      half, mirrored), drawn once to a canvas and cached. ---- */
-  var PX_MAP = {"jester":[".gg.....gg", ".gg..b..oo", "..ob.bb.ob", "...obbbbbb", "....obbbbb", "....oaaaaa", "....owwwww", "...owwwwww", "...owoewww", "...owwoeew", "...owwwwww", "...owwwwww", "...owmwwww", "....owmmmm", "....owwwww", ".....owwww", "......owww", ".......oww", "........ow", "......aaaa"],"harpoon":["..........", "......oooo", "....oonnnn", "...onnnnnn", "...onnnnnn", "...onnnnnn", "..oossssss", "..osssssss", "..ossoesss", "..osssssss", "..osssssSs", "..onssssss", "..onnnnmmm", "..onnnnnnn", "...onnnnnn", "....onnnnn", ".....onnnn", "..obbbbbbb", ".obbbbaabb", "obbbbbaabb"],"queen":["...g.....g","...gg...gg","...ggg.ggg","...ggggggg","...gggggrr","..nnnnnnnn",".nnsssssss",".nssssssss",".nssooosss",".nsseeosss",".nssssssss",".nsssssssS",".nssssssss",".nssssssmm",".nnsssssss",".nnnSsssss","..nn.Sssss","...aaaSsss","..aaaaaagg",".aaaaaaagr"],"highguard":["..........","....oooooo","...oaaaaaa","..oaaaahhh","..oaaaaaah","..oaaaaaaa","..oaaaaaaa","..oaaooooo","..oaaoeeeo","..oaaooooo","..oaaaaaoo","..oaaaaaoo","..oaaaaaoo","..oaaaaaoo","..obaaaaoo","...obaaaoo","...obbaaaa",".ooggggggg","oaaaaaaaaa","aaaaaaaaaa"],"infantry":[".........o","........oh","........oh",".......oah",".......oaa","....oooaaa","...oaaaaaa","..oaaaaaaa","..oaaaaaaa","..oaaaaaaa","..oaaooooo","..oaaoeeee","..oaaooooo","..oaaaaaao","..oaaaaaao","..obaaaaao","...obbaaao","..oggggggg",".oaaaaaaaa","oaaaaaaaaa"],"brute":["..........","....oooooo","...osssssh","..ossssshh","..osssssss",".ossssssss",".osoooosss",".ossseesss",".osssssssS","ossssssssS","oSsssssssS","oSsssssmmm","oSssssmwww",".oSsssmmmm",".oSSssssss","ooSSSSssss","aaoSSSSSss","aaaooSSSSS","aaaaaoooss","aaaaaaaaoo"],"archer":["..........","......nnnn","hh...nnnnn","hhhh.nnnnn","ahhhhnnnnn","baahhhnnss","hhaahhnsss","bhhaahnsss",".bbhahnoes","..bbbnssss","...nnssssS","...nnsssss","...nnssssm","...nnnssss","...nnnnsss","..nnnnoSss","..nnoaabbb","..noaagbbb","..oaaaagbb",".oaaaaaagb"],"mage":["........oo",".......oaa","......oaaa",".....oaaaa","....oaaaaa","...oaaaaag","...oaaaagr","..oaaabbbg","..oaabssss","..oabsssss","..oabseess","..oabsssss","..oabssssS","..oabsssss","..oaabssmm","..oaaabsss",".oaaaaabbs",".oaaaaaaab","oaaaaaaaaa","aaaaaaaaga"],"wraith":[".......ooo",".....ooaaa","....oaaaaa","...oaaaaaa","..oaaaaaaa","..oaaabbbb","..oaabmmmm",".oaabmmmmm",".oaabmmmmm",".oaabmmeem",".oaabmmeem",".oaabmmmmm",".oaabmmmmm",".oaaabmmmm","oaaaaabbbm","oaaaaaaaab","oaaaaaaaaa","oaaaaagaaa","oaaaaagaaa","ogaaaaagaa"],"gargoyle":["..........","......oooo",".....osSsS","...oooSsss","..oSSoosss","...ooSosss","o....oSSSS","So...oSmeS","SSo..oSsss","SSSo.oSssS","SSSSooSSmS","SSSSSoSsss","oSSSSoSmmm",".oSoSoSwmw","..o.ooSmmm",".....oSSSS","....oSSSSS","...oSSSSSS","..oSSSSSSS",".oSSSSSSSS"],"archer_b":["o.........","oo.....nnn","oho...nnnn","oaho.nnnnn","ohaaonnnnn","oahahonnss",".ohaaonsss","..oaoonsss","...o.nnoes","....nnssss","...nnssssS","...nnsssss","...nnssssm","...nnnssss","...nnnnsss","..nnnnoSss","..nnoaabbb","..noaagbbb","..oaaaagbb",".oaaaaaagb"]};
+  var PX_MAP = {"jester":[".gg.....gg", ".gg..b..oo", "..ob.bb.ob", "...obbbbbb", "....obbbbb", "....oaaaaa", "....owwwww", "...owwwwww", "...owoewww", "...owwoeew", "...owwwwww", "...owwwwww", "...owmwwww", "....owmmmm", "....owwwww", ".....owwww", "......owww", ".......oww", "........ow", "......aaaa"], "harpoon":["..........", "......oooo", "....oonnnn", "...onnnnnn", "...onnnnnn", "...onnnnnn", "..oossssss", "..osssssss", "..ossoesss", "..osssssss", "..osssssSs", "..onssssss", "..onnnnmmm", "..onnnnnnn", "...onnnnnn", "....onnnnn", ".....onnnn", "..obbbbbbb", ".obbbbaabb", "obbbbbaabb"], "queen":["...g.....g", "...gg...gg", "...ggg.ggg", "...ggggggg", "...gggggrr", "..nnnnnnnn", ".nnsssssss", ".nssssssss", ".nssooosss", ".nsseeosss", ".nssssssss", ".nsssssssS", ".nssssssss", ".nssssssmm", ".nnsssssss", ".nnnSsssss", "..nn.Sssss", "...aaaSsss", "..aaaaaagg", ".aaaaaaagr"], "highguard":["..........", "....oooooo", "...oaaaaaa", "..oaaaahhh", "..oaaaaaah", "..oaaaaaaa", "..oaaaaaaa", "..oaaooooo", "..oaaoeeeo", "..oaaooooo", "..oaaaaaoo", "..oaaaaaoo", "..oaaaaaoo", "..oaaaaaoo", "..obaaaaoo", "...obaaaoo", "...obbaaaa", ".ooggggggg", "oaaaaaaaaa", "aaaaaaaaaa"], "infantry":[".........o", "........oh", "........oh", ".......oah", ".......oaa", "....oooaaa", "...oaaaaaa", "..oaaaaaaa", "..oaaaaaaa", "..oaaaaaaa", "..oaaooooo", "..oaaoeeee", "..oaaooooo", "..oaaaaaao", "..oaaaaaao", "..obaaaaao", "...obbaaao", "..oggggggg", ".oaaaaaaaa", "oaaaaaaaaa"], "brute":["..........", "....oooooo", "...osssssh", "..ossssshh", "..osssssss", ".ossssssss", ".osoooosss", ".ossseesss", ".osssssssS", "ossssssssS", "oSsssssssS", "oSsssssmmm", "oSssssmwww", ".oSsssmmmm", ".oSSssssss", "ooSSSSssss", "aaoSSSSSss", "aaaooSSSSS", "aaaaaoooss", "aaaaaaaaoo"], "archer":["..........", "......nnnn", "hh...nnnnn", "hhhh.nnnnn", "ahhhhnnnnn", "baahhhnnss", "hhaahhnsss", "bhhaahnsss", ".bbhahnoes", "..bbbnssss", "...nnssssS", "...nnsssss", "...nnssssm", "...nnnssss", "...nnnnsss", "..nnnnoSss", "..nnoaabbb", "..noaagbbb", "..oaaaagbb", ".oaaaaaagb"], "mage":["........oo", ".......oaa", "......oaaa", ".....oaaaa", "....oaaaaa", "...oaaaaag", "...oaaaagr", "..oaaabbbg", "..oaabssss", "..oabsssss", "..oabseess", "..oabsssss", "..oabssssS", "..oabsssss", "..oaabssmm", "..oaaabsss", ".oaaaaabbs", ".oaaaaaaab", "oaaaaaaaaa", "aaaaaaaaga"], "wraith":[".......ooo", ".....ooaaa", "....oaaaaa", "...oaaaaaa", "..oaaaaaaa", "..oaaabbbb", "..oaabmmmm", ".oaabmmmmm", ".oaabmmmmm", ".oaabmmeem", ".oaabmmeem", ".oaabmmmmm", ".oaabmmmmm", ".oaaabmmmm", "oaaaaabbbm", "oaaaaaaaab", "oaaaaaaaaa", "oaaaaagaaa", "oaaaaagaaa", "ogaaaaagaa"], "gargoyle":["..........", "......oooo", ".....osSsS", "...oooSsss", "..oSSoosss", "...ooSosss", "o....oSSSS", "So...oSmeS", "SSo..oSsss", "SSSo.oSssS", "SSSSooSSmS", "SSSSSoSsss", "oSSSSoSmmm", ".oSoSoSwmw", "..o.ooSmmm", ".....oSSSS", "....oSSSSS", "...oSSSSSS", "..oSSSSSSS", ".oSSSSSSSS"], "archer_b":["o.........", "oo.....nnn", "oho...nnnn", "oaho.nnnnn", "ohaaonnnnn", "oahahonnss", ".ohaaonsss", "..oaoonsss", "...o.nnoes", "....nnssss", "...nnssssS", "...nnsssss", "...nnssssm", "...nnnssss", "...nnnnsss", "..nnnnoSss", "..nnoaabbb", "..noaagbbb", "..oaaaagbb", ".oaaaaaagb"], "slymander":[".oo.......", "ohho......", "oheo......", ".oo.......", "..or..oooo", "..or.onnnn", "...ronnbnn", "...ronbnnb", "...orrrrrr", "..orrrrrrr", ".orrrrrrrr", ".orroooooo", ".orrommmmm", ".orrrommwm", ".orrrroooo", "..orrrrrrr", "..orrrrrro", "...orrrrrr", "....oooooo", "......aaaa"]};
   var PX_GARG = {"w":{"s":"#b8b1a5","S":"#857e73","e":"#ffb02e","m":"#2a2622"},"b":{"s":"#6d6274","S":"#463d4d","e":"#c99bff","m":"#0e0a12"}}; /* Bembaat is carved stone */
   var PX_PAL = {"w":{".":null,"o":"#1a1210","a":"#efe3c8","b":"#c9b48c","h":"#fffaf0","s":"#e8b78a","S":"#bf8a5e","e":"#2a1a12","g":"#d9a531","r":"#2fd18a","m":"#2a1418","n":"#7a4a28","w":"#ffffff"},"b":{".":null,"o":"#08050a","a":"#4a3c52","b":"#241b28","h":"#6c5a74","s":"#b9a2bd","S":"#86688d","e":"#c99bff","g":"#9b5cff","r":"#c98bff","m":"#120a16","n":"#1a1020","w":"#efe6f7"}};
   var PX_BG = {"w":["#9a7448","#6b4a2a"],"b":["#2a1640","#12091c"]};
   /* Dec 29: the Echoes of Spyre roster titles */
   var PIECE_ROLE = { queen: "The Empress", highguard: "Godshield", infantry: "of the Ravenspear", spear: "Striker", brute: "The Last Dimlit",
     archer: "The Heartstring", mage: "The Forscribe", wraith: "of the Eldspoke", gargoyle: "from the Shadowbyss",
-    harpoon: "The Pullchain", jester: "The Tilted Gaggery" };
+    harpoon: "The Pullchain", jester: "The Tilted Gaggery", slymander: "The Gleghleblydger" };
   /* Short and simple, for a glance mid-game (the full rules live in How to play). */
   var CARD_MOVES = {
     queen: [["shove", "Moved by allies", "Your pieces can shove or swap her to safety."], ["swap", "Protect her", "Lose her and you lose."]],
@@ -1765,12 +1809,13 @@ if (typeof document !== "undefined") {
     mage: [["raise", "Raise the dead", "Gives his life to bring a fallen piece back."], ["stone", "Petrify-proof", "Nerborn can't petrify him."], ["move", "Step & shove", "Steps 1, shoves 1."]],
     wraith: [["stone", "Stilltongue", "Passive: enemies straight beside it are struck with fear and turn to stone."], ["jump", "L-leap", "Leaps in an L, over anything."]],
     harpoon: [["pull", "Reel In", "Chain down a line: drags the first piece 1 closer, friend or foe."], ["move", "Step & shove", "Steps 1, shoves 1."]],
+    slymander: [["spit", "Spit", "Slimes 2 squares in a line. Enemies on the slime, or pushed onto it, are Stuck until it dries (3 turns)."], ["move", "Step & shove", "Steps 1, shoves 1, any way."], ["weak", "Slow", "A snail: an arrow pins him for 2 turns, not 1."]],
     jester: [["stone", "Amused", "Passive: enemies straight beside him can't use their specials until they step away."], ["sacrifice", "Last Laugh", "Whoever kills him laughs so hard it loses its next move."], ["move", "Step & shove", "Steps 1, shoves 1."]],
     gargoyle: [["sacrifice", "Sacrifice", "Enemy in front, drop behind him: he falls back and drags it down."], ["jump", "Jump 2", "Leaps 2 squares, over pieces."], ["pull", "Pull", "Steps back and drags a piece in."]]
   };
   /* The first row of each card is the piece's special (highlighted); the
      Empress has none. One short weakness line sits at the bottom, muted. */
-  var CARD_SPECIAL = { harpoon: 1, jester: 1, highguard: 1, infantry: 1, brute: 1, archer: 1, mage: 1, wraith: 1, gargoyle: 1 };
+  var CARD_SPECIAL = { slymander: 1, harpoon: 1, jester: 1, highguard: 1, infantry: 1, brute: 1, archer: 1, mage: 1, wraith: 1, gargoyle: 1 };
   var CARD_WEAK = {
     queen: "Can't move on her own.",
     highguard: "Slow, and can still be shoved.",
@@ -1835,7 +1880,10 @@ if (typeof document !== "undefined") {
   function cardStatus(p, r, c) {
     var nm = p.type === "queen" ? "She" : NAME[p.type];
     if (p.amused) { return ["mask", "Amused", nm + " is laughing hysterically at Loon's last joke and can't do a thing this turn."]; }
+    if (HELMFALL.stuckAt(board, r, c, p.color)) { return ["spit", "Stuck", nm + " is glued down in Gimple's slime: it can't move until the slime dries, but it can still act where it stands, and a shove can knock it out."]; }
+    if (p.type === "slymander" && p.spitCd) { return ["spit", "Reloading", "Spit ready in " + p.spitCd + (p.spitCd === 1 ? " turn." : " turns.")]; }
     if (p.stun) { return ["shoot", "Stunned", nm + " got reeled in by the chain and can't act this turn."]; }
+    if (p.pinned && p.type === "slymander") { return ["shoot", "Pinned", p.slowPin ? "An arrow nails the slow snail down: Gimple can't move for 2 turns." : "Still pinned: Gimple can't move this turn."]; }
     if (p.pinned) { return ["shoot", "Pinned", p.type === "queen" ? "An arrow nails her in place: no one can move her this turn." : nm + " is nailed in place by an arrow and can't move this turn."]; }
     if (p.type !== "queen" && p.type !== "wall" && HELMFALL.distracted(board, r, c, p.color)) { return ["mask", "Amused", "Loon has " + nm + " in stitches: no special until it steps away from him."]; }
     if (p.type !== "queen" && haunted(board, r, c, p.color)) { return ["stone", "Petrified", nm + " is frozen in fear, turned to stone by Nerborn. Free when Nerborn leaves."]; }
@@ -1993,7 +2041,7 @@ if (typeof document !== "undefined") {
     renderForesightBtn(); renderRaiseBtn();
     if (setupMode) { lastMovesEl.textContent = ""; } else { renderLog(); }
     renderChoice();
-    var markers = {}, badges = {};
+    var markers = {}, badges = {}, spitZone = {}; /* spitZone: every square Gimple's slime would land on */
     if (selected && leapTargets.length) {
       leapTargets.forEach(function (x) { markers[x.r + "," + x.c] = "leapmark"; });
     }
@@ -2013,6 +2061,7 @@ if (typeof document !== "undefined") {
       else if (m.kind === "pull") { key = m.targetR + "," + m.targetC; marker = "ring pull"; }
       else if (m.kind === "draw") { key = m.targetR + "," + m.targetC; marker = "ring draw"; }
       else if (m.kind === "haul") { key = m.targetR + "," + m.targetC; marker = "ring pull"; }
+      else if (m.kind === "spit") { key = m.toR + "," + m.toC; marker = "ring spit"; (m.line || []).forEach(function (q) { spitZone[q.r + "," + q.c] = true; }); }
       else if (m.kind === "cleanse") { key = m.targetR + "," + m.targetC; marker = "ring cleanse"; }
       else if (m.kind === "swap") { key = m.toR + "," + m.toC; marker = m.recall ? "ring recallMark" : "ring swap"; }
       /* The sacrifice is a pull over the cliff: same dashed ring. */
@@ -2076,8 +2125,14 @@ if (typeof document !== "undefined") {
           (tt && tt.r === r && tt.c === c ? " teeter" : "") +
           (PYRE_LIT && Date.now() >= pyreRevealAt && !setupMode ? " ld" + Math.max(Math.abs(r - 4), Math.abs(c - 4)) : "") +
           (SHOVE_BAN && SHOVE_BAN.board === board && viewIndex === null && SHOVE_BAN.tr === r && SHOVE_BAN.tc === c ? " shoveSafe" : "") +
+          (spitZone[r + "," + c] ? " spitZone" : "") +
+
           (lmHot[r + "," + c] ? (lastHot ? " last lastHot" : " last") : lmFrom[r + "," + c] ? (lastHot ? " lastFrom" : " last") : "");
         if (st.cls !== cls) { st.cls = cls; els.btn.className = cls; }
+        /* Gimple's slime: its own goop layer on the square, under the piece. */
+        var gooOn = !!HELMFALL.slimeAt(board, r, c), gooEl = els.btn.querySelector(".slimeGoo");
+        if (gooOn && !gooEl) { gooEl = document.createElement("span"); gooEl.className = "slimeGoo"; gooEl.setAttribute("aria-hidden", "true"); els.btn.insertBefore(gooEl, els.btn.firstChild); }
+        else if (!gooOn && gooEl) { gooEl.remove(); }
         var isHaunted = p && p.type !== "queen" && haunted(board, r, c, p.color);
         var isDistr = p && p.type !== "queen" && p.type !== "wall" && HELMFALL.distracted(board, r, c, p.color);
         /* Dec 21: the danger wobble is off. Bobby: spotting the threat yourself is the point. */
@@ -2086,7 +2141,7 @@ if (typeof document !== "undefined") {
         var isCorneredQ = !!(p && p.type === "queen" && tt && tt.r === r && tt.c === c);
         /* Warded: Nerborn is beside it but its Lorkiel stops the petrify. */
         var isWarded = !!(p && !isHaunted && p.type !== "queen" && p.type !== "mage" && p.type !== "wraith" && mageWard(board, r, c) && haunted0(board, r, c));
-        var pieceKey = p ? p.color + ":" + p.type + (p.pinned ? (p.amused ? ":amu" : p.stun ? ":stun" : ":pin") : "") + (isDistr ? ":dz" : "") + (isHaunted ? ":haunt" : "") + (isWarded ? ":ward" : "") + (p.recalled ? ":rc" : "") + (p.stomped ? ":st" : "") +
+        var pieceKey = p ? p.color + ":" + p.type + (p.pinned ? (p.amused ? ":amu" : p.stun ? ":stun" : ":pin") : "") + (HELMFALL.stuckAt(board, r, c, p.color) ? ":stk" : "") + (isDistr ? ":dz" : "") + (isHaunted ? ":haunt" : "") + (isWarded ? ":ward" : "") + (p.recalled ? ":rc" : "") + (p.stomped ? ":st" : "") +
           (inDanger ? ":danger" : "") + (isCorneredQ ? ":cornered" : "") : "";
         if (st.piece !== pieceKey) {
           var wasHaunted = !!st.piece && st.piece.indexOf(":haunt") >= 0;
@@ -2100,7 +2155,7 @@ if (typeof document !== "undefined") {
             els.piece.className = "piece " + p.color + " " + p.type + (isHaunted ? " haunted" : "") +
               (rcLand && rcLand.r === r && rcLand.c === c && Date.now() < rcLand.until ? " " + (rcLand.cls || "rcDown") : "") +
               (inDanger ? " danger" : "") + (isCorneredQ ? " cornered" : "") +
-              " pop" + st.pop + (p.pinned ? (p.amused ? " amused" : p.stun ? " stunned" : " pinned") : "") + (isDistr ? " distracted" : "") + (p.recalled ? " recalled" : "") + (p.stomped ? " stomped" : "") + (isWarded ? " warded" : "");
+              " pop" + st.pop + (p.pinned ? (p.amused ? " amused" : p.stun ? " stunned" : " pinned") : "") + (HELMFALL.stuckAt(board, r, c, p.color) ? " stuck" : "") + (isDistr ? " distracted" : "") + (p.recalled ? " recalled" : "") + (p.stomped ? " stomped" : "") + (isWarded ? " warded" : "");
             /* A fresh pin shows when the arrow actually reaches the piece. */
             var pd = 0;
             if (p.pinned && lastMove && lastMove.kind === "shoot" && viewIndex === null) { /* arrow flight time */
@@ -2368,6 +2423,7 @@ if (typeof document !== "undefined") {
     }
     var moverType = board[move.fromR][move.fromC].type, moverPiece = board[move.fromR][move.fromC];
     var stonesBefore = stoneSet(board);
+    stuckBefore = stuckSet(board);
     if (move.kind === "shoot" && !move.friendly && !move.blocked && move.dist !== 0 && !reduceMotion && board[move.targetR] && board[move.targetR][move.targetC]) {
       pinTrail(board[move.targetR][move.targetC], move);
     }
@@ -2727,7 +2783,7 @@ if (typeof document !== "undefined") {
     return m.toR + "," + m.toC;
   }
   var CHOICE_WORD = { move: "move", push: "push", swap: "swap", pull: "pull", stomp: "Fat Foot",
-    shoot: "shoot", sacrifice: "pull over the cliff" };
+    shoot: "shoot", spit: "spit", sacrifice: "pull over the cliff" };
   /* Choice icons, drawn pointing north and turned toward the action.
      Push: one bold arrow the way the piece is driven. Swap: two arrows
      passing each other. Pull: arrow back toward Bembaat.
@@ -2814,7 +2870,7 @@ if (typeof document !== "undefined") {
         /* Icons, no words: what the move does at a glance. */
         var k = o.move.kind;
         var ic = k === "raise" ? "raise_" + o.move.raise : k === "push" ? "shove" : k === "pull" || k === "draw" || k === "haul" ? "pull" : k === "swap" ? (o.move.recall ? "recall" : "swap") :
-          k === "shoot" ? "shoot" : k === "sacrifice" ? "sacrifice" : k === "cleanse" ? "cleanse" : k === "stomp" ? "stomp" : o.move.jump ? "jump" : "move";
+          k === "shoot" ? "shoot" : k === "spit" ? "spit" : k === "sacrifice" ? "sacrifice" : k === "cleanse" ? "cleanse" : k === "stomp" ? "stomp" : o.move.jump ? "jump" : "move";
         /* Shove and pull point the way the piece will go. */
         var rot = "";
         if (ic === "shove" || ic === "pull") {
@@ -2841,6 +2897,7 @@ if (typeof document !== "undefined") {
   var ACT_ICON = (function () {
     var S = "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'>";
     var d = {
+      spit: "<svg viewBox='0 0 24 24' fill='currentColor' stroke='none'><path d='M4 13.5c0-2.6 2-4.5 4.4-4.5 1.4 0 2.6.6 3.4 1.6C12.6 9.6 13.9 9 15.4 9 18 9 20 11 20 13.5c0 2.2-1.6 3.9-3.6 4.3.3.5.4 1 .4 1.5 0 1.4-1.1 2.5-2.5 2.5S11.8 20.7 11.8 19.3c0-.4.1-.8.3-1.1H11.9c-.2.3-.5.6-.9.8.2.3.3.7.3 1.1 0 1.2-1 2.1-2.1 2.1S7.1 21.3 7.1 20.1c0-.6.2-1.1.6-1.5C5.6 18 4 16 4 13.5z'/><circle cx='17.5' cy='5' r='1.7'/><circle cx='11' cy='4.2' r='1.3'/></svg>",
       move: "<path d='M4 12h14'/><path d='M13 6.5 18.5 12 13 17.5'/>",
       shove: "<svg viewBox='0 0 24 24' fill='currentColor' stroke='none'><path d='M12 2 L18 9 H14 V17 H10 V9 H6 Z'/><rect x='5' y='18' width='14' height='3.2'/></svg>",
       pull: "<svg viewBox='0 0 24 24' fill='currentColor' stroke='none'><path d='M12 17 L18 10 H14 V2 H10 V10 H6 Z'/><rect x='5' y='18' width='14' height='3.2'/></svg>",
@@ -2930,6 +2987,7 @@ if (typeof document !== "undefined") {
       }
       var key = r + "," + c;
       var matches = selectedMoves.filter(function (m) {
+        if (m.kind === "spit") { return (m.line || []).some(function (q) { return q.r === r && q.c === c; }); } /* any green square of the slime line */
         return moveSquare(m) === key;
       });
       var options = matches.map(function (m) {
@@ -3087,6 +3145,8 @@ if (typeof document !== "undefined") {
       /* Fat Foot: a heavy stomp, the ground shakes, the square caves in */
       fx.heavy = { line: [{ r: m.toR, c: m.toC }], at: 60 };
       fx.hole = { r: m.toR, c: m.toC };
+    } else if (m.kind === "spit") {
+      fx.spit = { r: m.fromR, c: m.fromC, line: m.line };
     } else if (m.kind === "haul") {
       /* Double Haul: the chain flies out, then the hooked piece (and the
          one behind it) are dragged in. */
@@ -3540,6 +3600,7 @@ if (typeof document !== "undefined") {
     });
     if (fx.zap) { mageZap(fx.zap); }
     if (fx.chain) { chainFx(fx.chain); }
+    if (fx.spit) { spitFx(fx.spit); }
     if (fx.spell) {
       /* Spell Break: a white burst on the freed piece and a small callout. */
       var sb = document.createElement("div"); sb.className = "spellBurst";
@@ -4313,7 +4374,7 @@ if (typeof document !== "undefined") {
      swappable slots, from portrait cards. It sits in front of Play, Play
      online and Pass and play (White, then Black) without touching their own
      handlers: the first press opens it, Fight presses the button again. */
-  var CS_SLOTS = [["archer", ["archer", "harpoon"]], ["mage", ["mage", "jester"]]];
+  var CS_SLOTS = [["archer", ["archer", "harpoon"]], ["mage", ["mage", "jester"]], ["brute", ["brute", "slymander"]]];
   var csEl = document.getElementById("charSelect"), csSlots = document.getElementById("csSlots"), csPass = false, csNext = null;
   function csPaint(color, lo) {
     csSlots.innerHTML = "";
@@ -5025,9 +5086,10 @@ if (typeof document !== "undefined") {
     wraith: "Leaps in an L. Enemies straight beside it turn half to stone, linked to it by a stony mist.",
     wall: "A moving shield. Stops arrows, and enemies can never move it.",
     harpoon: "Takes Birdsong's place if you pick him. Reel In: his chain flies down a straight or diagonal line and drags the first piece 1 square closer (it needs a gap). Pull enemies into your Drumm's reach or into the open Spyre, or pull your own pieces to safety. An enemy can be dragged into the open Spyre. Mythas's shield turns his hook.",
+    slymander: "Takes Drumm's place if you pick him (you can't have both). Spit: slime on 2 squares in a straight or diagonal line. The slime stays while he reloads (3 turns). Any enemy on it, spat on or shoved or pulled onto it later, is Stuck: it can't move itself, but it can still act where it stands, and a shove can knock it out. His own pieces ignore it. If Gimple dies, the slime dries at once. Slow: he's a snail, so an arrow pins him for 2 turns instead of 1.",
     jester: "Takes Lorkiel's place if you pick him. Amused: any enemy straight beside him is laughing too hard to use its special (no shot, chain, charge, Recall, raise, double shove, sacrifice or pull, and Nerborn can't petrify). It can still step and shove, and it's free the moment it steps away. A pinned or stunned Loon distracts no one. Last Laugh: the piece that kills him (off the tower or into the Spyre) is Amused and can't do anything on its next move."
   };
-  var GUIDE_ORDER = ["queen", "highguard", "infantry", "brute", "archer", "mage", "gargoyle", "wraith"];
+  var GUIDE_ORDER = ["queen", "highguard", "infantry", "brute", "archer", "mage", "gargoyle", "wraith", "harpoon", "jester", "slymander"];
   var GUIDE_MAP = {}; GUIDE.forEach(function (g) { GUIDE_MAP[g[0]] = g[1]; });
   document.getElementById("pieceList").innerHTML = GUIDE_ORDER.map(function (t) {
     var moves = (GUIDE_MAP[t] || []).map(function (mv) {
@@ -5333,6 +5395,7 @@ if (typeof document !== "undefined") {
     else if (k === "raise") { /* the beam has its own sound (recallFx) */ }
     else if (k === "push" && move.heavy) { heavySound(S, t + HEAVY_HIT / 1000); voice("heave"); }
     else if (k === "stomp") { heavySound(S, t + 0.06); crashSound(S, t + 0.1); }
+    else if (k === "spit") { contact(S, t, 0.6, 0.35, 0); contact(S, t + 0.18, 0.4, 0.5, 0); }
     else if (k === "haul") { chainSound(S, t, 0.22); chainSound(S, t + 0.32, 0.45); contact(S, t + 0.62, 0.8, 0.6, 0); }
     else if (k === "swap" && move.jester) { contact(S, t, 1.3, 0.5, 0); contact(S, t + 0.12, 1.6, 0.45, 0); }
     else if (k === "cleanse") { chimeNote(S, t, 880, 0.9); chimeNote(S, t + 0.08, 1318.5, 0.7); chimeNote(S, t + 0.16, 1760, 0.5); }
@@ -5755,7 +5818,7 @@ if (typeof document !== "undefined") {
   /* Announcer voice lines (Bobby's recordings: pitched down a touch,
      short dark reverb), played with the callout. */
   /* Voice lines live in assets/voice/. Each is fetched once at load so it plays on time. */
-  var VO_SRC = { amused: "assets/voice/ann-amused.mp3", stun: "assets/voice/ann-stunned.mp3", distract: "assets/voice/ann-distracted2.mp3", heave: "assets/voice/broth-light-touch.mp3", shield: "assets/voice/shield-block.mp3", pin: "assets/voice/ann-pinned.mp3", stone: "assets/voice/ann-petrified.mp3", fear: "assets/voice/fear-me.mp3", bird: "assets/voice/birdsong.mp3", sac: "assets/voice/ann-sacrifice.mp3", fall: "assets/voice/ann-banished.mp3", corner: "assets/voice/ann-cornered.mp3" };
+  var VO_SRC = { slimed: "assets/voice/ann-slimed2.mp3", amused: "assets/voice/ann-amused.mp3", stun: "assets/voice/ann-stunned.mp3", distract: "assets/voice/ann-distracted2.mp3", heave: "assets/voice/broth-light-touch.mp3", shield: "assets/voice/shield-block.mp3", pin: "assets/voice/ann-pinned.mp3", stone: "assets/voice/ann-petrified.mp3", fear: "assets/voice/fear-me.mp3", bird: "assets/voice/birdsong.mp3", sac: "assets/voice/ann-sacrifice.mp3", fall: "assets/voice/ann-banished.mp3", corner: "assets/voice/ann-cornered.mp3" };
   var voRaw = {}, voBuf = {};
   if (typeof fetch === "function") { Object.keys(VO_SRC).forEach(function (k) { voRaw[k] = fetch(VO_SRC[k]).then(function (r) { return r.arrayBuffer(); }).catch(function () { return null; }); }); }
   function voice(kind) {

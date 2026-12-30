@@ -10,7 +10,7 @@
 var ALL_DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
 var ORTHO_DIRS = [[-1,0],[0,-1],[0,1],[1,0]];
 var DIAG_DIRS = [[-1,-1],[-1,1],[1,-1],[1,1]];
-var NAME = { crumble:"the crumbling edge", wraith:"Nerborn", archer:"Birdsong", gargoyle:"Bembaat", highguard:"Mythas", spear:"Spear", wall:"Wall", mage:"Lorkiel", queen:"Empress", infantry:"Wermclaw", brute:"Drumm", harpoon:"Raster", jester:"Loon" };
+var NAME = { crumble:"the crumbling edge", wraith:"Nerborn", archer:"Birdsong", gargoyle:"Bembaat", highguard:"Mythas", spear:"Spear", wall:"Wall", mage:"Lorkiel", queen:"Empress", infantry:"Wermclaw", brute:"Drumm", harpoon:"Raster", slymander:"Gimple", jester:"Loon" };
 var GUARD_LINE = ["gargoyle","archer","spear","highguard","wall","highguard","spear","archer","gargoyle"];
 
 /* The tower keeps crumbling: every CRUMBLE_EVERY half-moves (20 moves
@@ -156,9 +156,24 @@ function distracted(board, r, c, color) {
   }
   return false;
 }
+/* Gimple's slime: the squares each Gimple spat on, kept on him while he
+   reloads (slime + spitCd). Gone when he's reloaded or dead. */
+function slimeAt(board, r, c) {
+  for (var sr = 0; sr < 9; sr++) { for (var sc = 0; sc < 9; sc++) {
+    var g = board[sr][sc];
+    if (g && g.type === "slymander" && g.spitCd && g.slime) { for (var si = 0; si < g.slime.length; si++) { if (g.slime[si].r === r && g.slime[si].c === c) { return g.color; } } }
+  } }
+  return null;
+}
+function stuckAt(board, r, c, color) {
+  var q = board[r] && board[r][c];
+  if (!q || q.type === "queen" || q.type === "wall" || q.type === "slymander") { return false; } /* no Gimple ever sticks, not even in an enemy Gimple's slime */
+  var sc2 = slimeAt(board, r, c); return !!sc2 && sc2 !== color;
+}
+var STUCK_OK = { shoot: 1, haul: 1, spit: 1, raise: 1, stomp: 1, cleanse: 1 }; /* acts that leave the piece where it stands */
 function specialMove(q, m) {
   var k = m.kind;
-  if (k === "shoot" || k === "haul" || k === "raise" || k === "sacrifice" || k === "stomp" || k === "cleanse" || k === "draw") { return true; }
+  if (k === "shoot" || k === "haul" || k === "spit" || k === "raise" || k === "sacrifice" || k === "stomp" || k === "cleanse" || k === "draw") { return true; }
   if (q.type === "highguard" && k === "swap") { return true; }          /* Recall and swap */
   if (q.type === "infantry" && (m.charge || (k === "move" && Math.max(Math.abs(m.toR - m.fromR), Math.abs(m.toC - m.fromC)) > 1))) { return true; } /* the charge */
   if (q.type === "brute" && k === "push" && m.line && m.line.length > 1) { return true; } /* shoving two */
@@ -447,6 +462,26 @@ function baseMoves(board, color) {
       }
       /* Gargoyle on the edge: any square around him is off the board. */
       var gEdge = false;
+      /* Gimple, the Gleghleblydger (Dec 30; snail beast, swaps in for Drumm).
+         Spit: slime on a line of 2 squares, straight or diagonal. The slime
+         stays on those squares while he reloads (3 turns); any enemy on it,
+         spat on or pushed/pulled in later, is Stuck: it can't move itself,
+         but it can still act in place and can still be shoved. The slime
+         dries when he's reloaded, or at once if he dies. */
+      if (p.type === "slymander" && !p.spitCd) {
+        for (i = 0; i < ALL_DIRS.length; i++) {
+          dr = ALL_DIRS[i][0]; dc = ALL_DIRS[i][1];
+          var spSq = [], spHit = false;
+          for (var spk = 1; spk <= 2; spk++) {
+            var spR = r + dr * spk, spC = c + dc * spk;
+            if (!inside(spR, spC) || isCorner(spR, spC)) { break; }
+            spSq.push({ r: spR, c: spC });
+            var spP = board[spR][spC];
+            if (spP && spP.color !== color && spP.type !== "wall" && spP.type !== "queen") { spHit = true; }
+          }
+          if (spSq.length) { moves.push({ fromR: r, fromC: c, toR: r + dr, toC: c + dc, kind: "spit", dirR: dr, dirC: dc, line: spSq }); }
+        }
+      }
       /* Raster, the Pullchain (Dec 29; Harpooner, swaps in for Birdsong).
          Reel In (Dec 30, Bobby: pull one and stun): his chain flies down a
          straight or diagonal line and hooks the first piece (at least one
@@ -578,6 +613,8 @@ function baseMoves(board, color) {
   }
   /* Distracted: a piece beside an enemy Loon loses its special moves. */
   moves = moves.filter(function (m) { var q = board[m.fromR][m.fromC]; return !(q && specialMove(q, m) && distracted(board, m.fromR, m.fromC, q.color)); });
+  /* Stuck in Gimple's slime: no move that carries the piece itself anywhere. */
+  moves = moves.filter(function (m) { var q = board[m.fromR][m.fromC]; return !(q && !STUCK_OK[m.kind] && stuckAt(board, m.fromR, m.fromC, q.color)); });
   /* Promotion: a Vanguard that ends his move on the far edge becomes any
      piece but the Empress. Each choice is its own move. */
   var farRow = color === "w" ? RING : 8 - RING, promoted = []; /* the current far edge */
@@ -659,9 +696,12 @@ function applyMove(board, move) {
       var q = nb[r][c];
       /* A pin lasts until the shooter's next move is done: clear the pins
          this side put on enemy pieces last turn. */
-      if (q && q.pinned && q.color !== color && !q.amused) { var u = {}; for (var k in q) { if (k !== "pinned" && k !== "stun" && k !== "stunFrom") { u[k] = q[k]; } } nb[r][c] = u; }
+      if (q && q.pinned && q.slowPin && q.color !== color && !q.amused) { var us0 = Object.assign({}, q); delete us0.slowPin; nb[r][c] = us0; } /* the snail stays pinned one more turn */
+      else if (q && q.pinned && q.color !== color && !q.amused) { var u = {}; for (var k in q) { if (k !== "pinned" && k !== "stun" && k !== "stunFrom") { u[k] = q[k]; } } nb[r][c] = u; }
+      if (nb[r][c] && nb[r][c].spitCd && nb[r][c].color === color) { nb[r][c] = Object.assign({}, nb[r][c], { spitCd: nb[r][c].spitCd - 1 }); if (!nb[r][c].spitCd) { delete nb[r][c].spitCd; delete nb[r][c].slime; } } /* reloaded: the slime dries */
+      q = nb[r][c];
       /* Last Laugh: an Amused piece sat out this move of its own side; now it's free. */
-      else if (q && q.amused && q.color === color) { var ua = {}; for (var ka in q) { if (ka !== "pinned" && ka !== "amused") { ua[ka] = q[ka]; } } nb[r][c] = ua; }
+      if (q && q.amused && q.color === color) { var ua = {}; for (var ka in q) { if (ka !== "pinned" && ka !== "amused") { ua[ka] = q[ka]; } } nb[r][c] = ua; }
     }
   }
   /* Reel In: an enemy dragged in (and still on the board) is stunned. A stun
@@ -682,7 +722,7 @@ function applyMove(board, move) {
     var pr = move.targetR + sdd * move.dirR, pc = move.targetC + sdd * move.dirC;
     /* A pinned Empress can't be moved by her own side next turn: no Recall,
        no swap, no friendly shove or pull. Her escape is cut off. */
-    if (!move.friendly && !move.blocked && !drop(pr, pc) && nb[pr][pc]) { var t = {}; for (var k2 in nb[pr][pc]) { t[k2] = nb[pr][pc][k2]; } t.pinned = true; nb[pr][pc] = t; }
+    if (!move.friendly && !move.blocked && !drop(pr, pc) && nb[pr][pc]) { var t = {}; for (var k2 in nb[pr][pc]) { t[k2] = nb[pr][pc][k2]; } t.pinned = true; if (t.type === "slymander") { t.slowPin = 1; } nb[pr][pc] = t; } /* Dec 30, Bobby: Gimple is a snail, an arrow pins him for 2 turns */
   }
   return res;
 }
@@ -701,6 +741,10 @@ function applyMoveRaw(board, move) {
     next[move.targetR][move.targetC] = null;
     next[move.fromR][move.fromC] = pulled;
     next[move.toR][move.toC] = mover;
+    return { board: next, fallen: null };
+  }
+  if (move.kind === "spit") {
+    next[move.fromR][move.fromC] = Object.assign({}, mover, { spitCd: 4, slime: move.line.map(function (q) { return { r: q.r, c: q.c }; }) }); /* applyMove takes 1 off at once: 3 own turns to wait */
     return { board: next, fallen: null };
   }
   if (move.kind === "haul") {
@@ -780,13 +824,13 @@ function winnerOf(board) {
   if (!queenPos(board, "w")) { return "b"; }
   return null;
 }
-var CODE = { harpoon:"k", jester:"j", wraith:"r", archer:"a", gargoyle:"g", highguard:"h", spear:"s", wall:"w", mage:"m", queen:"q", infantry:"i", brute:"b" };
+var CODE = { slymander:"x", harpoon:"k", jester:"j", wraith:"r", archer:"a", gargoyle:"g", highguard:"h", spear:"s", wall:"w", mage:"m", queen:"q", infantry:"i", brute:"b" };
 function boardKey(board, turn) {
   var s = turn + (board[9] && board[9].length ? "o" + board[9].join(".") : "");
   for (var r = 0; r < 9; r++) {
     for (var c = 0; c < 9; c++) {
       var p = board[r][c];
-      s += p ? (p.color === "w" ? CODE[p.type] : CODE[p.type].toUpperCase()) + (p.pinned ? "!" : "") + (p.bless ? "*" : "") : ".";
+      s += p ? (p.color === "w" ? CODE[p.type] : CODE[p.type].toUpperCase()) + (p.pinned ? "!" : "") + (p.bless ? "*" : "") + (p.spitCd ? "c" + p.spitCd + (p.slime || []).map(function (q) { return q.r + "" + q.c; }).join("") : "") : ".";
     }
   }
   return s;
@@ -796,7 +840,7 @@ function boardKey(board, turn) {
    score: material, Empress distance from the edge, advance. */
 /* Full-range Archer is the strongest guard: it threatens the Empress from
    across the board, so the computer values keeping / removing one. */
-var VALUE = { harpoon: 45, jester: 35, wraith: 35, archer: 50, gargoyle: 30, highguard: 40, spear: 25, wall: 35, mage: 40, queen: 0, infantry: 15, brute: 30 };
+var VALUE = { slymander: 30, harpoon: 45, jester: 35, wraith: 35, archer: 50, gargoyle: 30, highguard: 40, spear: 25, wall: 35, mage: 40, queen: 0, infantry: 15, brute: 30 };
 function evaluate(board) { useHoles(board); /* from Black's side */
   var wq = queenPos(board, "w"), bq = queenPos(board, "b");
   if (!wq) { return 100000; }
@@ -941,7 +985,7 @@ function simFeatures(board) { useHoles(board);
       }
       if (r >= 3 && r <= 5 && c >= 3 && c <= 5) { f[24] += sg; }
       /* 26 Brute, 27 Wraith: their own material terms (were missing / lumped in). */
-      var ti = p.type === "brute" ? 26 : p.type === "wraith" ? 27 : FEAT_TYPES.indexOf(p.type === "mage" || p.type === "jester" ? "wall" : p.type === "harpoon" ? "archer" : p.type);
+      var ti = p.type === "brute" || p.type === "slymander" ? 26 : p.type === "wraith" ? 27 : FEAT_TYPES.indexOf(p.type === "mage" || p.type === "jester" ? "wall" : p.type === "harpoon" ? "archer" : p.type);
       var keep = onRing && dm ? 1 - 0.9 * dm : 1;
       f[ti] += sg * keep;
       var advR = p.color === "b" ? r : 8 - r;
@@ -1137,7 +1181,7 @@ function playableMoves(board, color, seen) {
   });
 }
 
-var HELMFALL = { REEL_STUN: REEL_STUN, distracted: distracted, setRaisePool: function (p) { RAISE_POOL = p; }, fallenTypes: fallenTypes, setExt: function (v) { SEARCH_EXT = !!v; }, haunted: haunted, setPyre: function (v) { PYRE_LIT = !!v; }, PYRE_AT: 60, simFeatures: simFeatures, setW: function (w) { EVAL_W = w.slice(); }, getW: function () { return EVAL_W.slice(); }, setSearchPly: function (v) { SEARCH_PLY = v; }, crumble: crumble, setRing: function (v) { RING = v; },
+var HELMFALL = { slimeAt: slimeAt, stuckAt: stuckAt, REEL_STUN: REEL_STUN, distracted: distracted, setRaisePool: function (p) { RAISE_POOL = p; }, fallenTypes: fallenTypes, setExt: function (v) { SEARCH_EXT = !!v; }, haunted: haunted, setPyre: function (v) { PYRE_LIT = !!v; }, PYRE_AT: 60, simFeatures: simFeatures, setW: function (w) { EVAL_W = w.slice(); }, getW: function () { return EVAL_W.slice(); }, setSearchPly: function (v) { SEARCH_PLY = v; }, crumble: crumble, setRing: function (v) { RING = v; },
   getRing: function () { return RING; }, CRUMBLE_EVERY: CRUMBLE_EVERY, MAX_RING: MAX_RING,
   legalMoves: legalMoves, playableMoves: playableMoves, applyMove: applyMove,
   initialBoard: initialBoard, emptyBoard: emptyBoard, winnerOf: winnerOf,
