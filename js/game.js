@@ -2887,7 +2887,7 @@ if (typeof document !== "undefined") {
       } else {
         /* Icons, no words: what the move does at a glance. */
         var k = o.move.kind;
-        var ic = k === "raise" ? "raise_" + o.move.raise : k === "push" ? "shove" : k === "pull" || k === "draw" || k === "haul" ? "pull" : k === "grapple" ? "move" : k === "swap" ? (o.move.recall ? "recall" : "swap") :
+        var ic = k === "raise" ? "raise_" + o.move.raise : k === "push" ? "shove" : k === "pull" || k === "draw" || k === "haul" ? "pull" : k === "grapple" ? "grapple" : k === "swap" ? (o.move.recall ? "recall" : "swap") :
           k === "shoot" ? "shoot" : k === "spit" ? "spit" : k === "sacrifice" ? "sacrifice" : k === "cleanse" ? "cleanse" : k === "stomp" ? "stomp" : o.move.jump ? "jump" : "move";
         /* Shove and pull point the way the piece will go. */
         var rot = "";
@@ -2919,6 +2919,8 @@ if (typeof document !== "undefined") {
       move: "<path d='M4 12h14'/><path d='M13 6.5 18.5 12 13 17.5'/>",
       shove: "<svg viewBox='0 0 24 24' fill='currentColor' stroke='none'><path d='M12 2 L18 9 H14 V17 H10 V9 H6 Z'/><rect x='5' y='18' width='14' height='3.2'/></svg>",
       pull: "<svg viewBox='0 0 24 24' fill='currentColor' stroke='none'><path d='M12 17 L18 10 H14 V2 H10 V10 H6 Z'/><rect x='5' y='18' width='14' height='3.2'/></svg>",
+      /* Grapple, the pull flipped (Dec 30, Bobby): the arrow runs up to the bar, you go to it. */
+      grapple: "<svg viewBox='0 0 24 24' fill='currentColor' stroke='none'><path d='M12 7 L18 14 H14 V22 H10 V14 H6 Z'/><rect x='5' y='2.8' width='14' height='3.2'/></svg>",
       swap: "<svg viewBox='0 0 24 24' fill='currentColor' stroke='none'><path d='M7.5 3 L12 8.5 H9.4 V21 H5.6 V8.5 H3 Z'/><path d='M16.5 21 L12 15.5 H14.6 V3 H18.4 V15.5 H21 Z'/></svg>",
       shoot: "<circle cx='12' cy='12' r='8.5'/><circle cx='12' cy='12' r='4'/><circle cx='12' cy='12' r='1' fill='currentColor'/>",
       sacrifice: "<path d='M12 3C7.3 3 4 6.2 4 10.4c0 2.5 1.1 4.3 3 5.4V19c0 .8.6 1.4 1.4 1.4h7.2c.8 0 1.4-.6 1.4-1.4v-3.2c1.9-1.1 3-2.9 3-5.4C20 6.2 16.7 3 12 3z' stroke-width='2'/><circle cx='8.9' cy='11' r='2' fill='currentColor' stroke='none'/><circle cx='15.1' cy='11' r='2' fill='currentColor' stroke='none'/><path d='M12 13.6l-1 2h2z' fill='currentColor' stroke-width='1'/><path d='M7.2 17.4h9.6' stroke-width='1.4'/><path d='M9.6 17.4v3M12 17.4v3M14.4 17.4v3' stroke-width='1.4'/>",

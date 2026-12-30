@@ -792,3 +792,4 @@ Artifact: publish_files with every game file (index.html, css, js, assets) in mo
 - Dec 30: Regurge sound replaced with Bobby's Guhlug.wav as-is -> assets/voice/guhlug-squirt2.mp3.
 - Dec 30: Guhlug's spit button RETIRED (Bobby): spit squares show with his moves as soft green rings (.ring.spit, markers 'ring spit'); a square with a step too gives the pop-up (move / regurge). Raster's chain fx: SVG chain links + barbed harpoon head, chain grows and reels back (width animation) with the head on the tip. Shipped.
 - Dec 30: RASTER GRAPPLE (Bobby). Same hook as Reel In; new move kind 'grapple' (toR/toC = square in front of the hooked piece, solid ground only): Raster moves there. Tap the hooked piece -> pop-up 'reel it in' / 'pull yourself to it'. Chain fx + Raster slide; special (Loon blocks it). Bots, Raster-only vs original: 8/16 as White, 7/16 as Black (baseline-level). Shipped.
+- Dec 30: Grapple picker icon = the pull icon flipped (arrow up to a bar).
