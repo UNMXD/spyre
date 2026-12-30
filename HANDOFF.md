@@ -777,3 +777,4 @@ Artifact: publish_files with every game file (index.html, css, js, assets) in mo
 - Dec 30: Slimed! also fires when any move pushes/pulls/reels a piece into slime (stuckSet before/after, keyed color+id). New Slimed recording -> ann-slimed2.mp3 (as-is).
 - Dec 30: Gimple 'Slow' weakness (Bobby: too strong). An arrow pin on a slymander sets slowPin=1; the pin-clear loop drops slowPin first, so he's pinned for 2 of his turns. Card row 'Slow' (weak icon), status text, how-to text.
 - Dec 30: SHIPPED Gimple (?v=12301210).
+- Dec 30: SPIT MODE (Bobby: Gimple's moves looked crazy). Selecting Gimple hides spit lines; a green #spitBtn on his corner (like #raiseBtn) toggles spitMode {r,c,ply}; spitFilter() limits shown/tappable moves to spit lines when on, non-spit when off. No rings: the green tint is the marker, and squares with your own pieces aren't tinted. Engine: a spit line needs an enemy or an empty square (no ally-only lines). Shipped.

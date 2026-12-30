@@ -478,8 +478,9 @@ function baseMoves(board, color) {
             spSq.push({ r: spR, c: spC });
             var spP = board[spR][spC];
             if (spP && spP.color !== color && spP.type !== "wall" && spP.type !== "queen") { spHit = true; }
+            if (!spP && !drop(spR, spC)) { spHit = true; } /* an empty square can be a trap */
           }
-          if (spSq.length) { moves.push({ fromR: r, fromC: c, toR: r + dr, toC: c + dc, kind: "spit", dirR: dr, dirC: dc, line: spSq }); }
+          if (spSq.length && spHit) { /* a line that would only land on his own pieces does nothing */ moves.push({ fromR: r, fromC: c, toR: r + dr, toC: c + dc, kind: "spit", dirR: dr, dirC: dc, line: spSq }); }
         }
       }
       /* Raster, the Pullchain (Dec 29; Harpooner, swaps in for Birdsong).

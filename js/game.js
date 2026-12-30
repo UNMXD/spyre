@@ -2038,14 +2038,14 @@ if (typeof document !== "undefined") {
     renderArcs();
     renderWards();
     renderGaze();
-    renderForesightBtn(); renderRaiseBtn();
+    renderForesightBtn(); renderRaiseBtn(); renderSpitBtn();
     if (setupMode) { lastMovesEl.textContent = ""; } else { renderLog(); }
     renderChoice();
     var markers = {}, badges = {}, spitZone = {}; /* spitZone: every square Gimple's slime would land on */
     if (selected && leapTargets.length) {
       leapTargets.forEach(function (x) { markers[x.r + "," + x.c] = "leapmark"; });
     }
-    var shown = selectedMoves.length ? selectedMoves : peekMoves;
+    var shown = spitFilter(selectedMoves.length ? selectedMoves : peekMoves);
     /* Mythas who has used his Recall: a grey, still ring on his Empress. */
     if (selected && !setupMode) {
       var sp = board[selected.r] && board[selected.r][selected.c];
@@ -2061,7 +2061,7 @@ if (typeof document !== "undefined") {
       else if (m.kind === "pull") { key = m.targetR + "," + m.targetC; marker = "ring pull"; }
       else if (m.kind === "draw") { key = m.targetR + "," + m.targetC; marker = "ring draw"; }
       else if (m.kind === "haul") { key = m.targetR + "," + m.targetC; marker = "ring pull"; }
-      else if (m.kind === "spit") { key = m.toR + "," + m.toC; marker = "ring spit"; (m.line || []).forEach(function (q) { spitZone[q.r + "," + q.c] = true; }); }
+      else if (m.kind === "spit") { (m.line || []).forEach(function (q) { var oq = board[q.r][q.c]; if (!(oq && oq.color === turn)) { spitZone[q.r + "," + q.c] = true; } }); return; } /* the green tint is the marker; no ring */
       else if (m.kind === "cleanse") { key = m.targetR + "," + m.targetC; marker = "ring cleanse"; }
       else if (m.kind === "swap") { key = m.toR + "," + m.toC; marker = m.recall ? "ring recallMark" : "ring swap"; }
       /* The sacrifice is a pull over the cliff: same dashed ring. */
@@ -2986,7 +2986,7 @@ if (typeof document !== "undefined") {
         return;
       }
       var key = r + "," + c;
-      var matches = selectedMoves.filter(function (m) {
+      var matches = spitFilter(selectedMoves).filter(function (m) {
         if (m.kind === "spit") { return (m.line || []).some(function (q) { return q.r === r && q.c === c; }); } /* any green square of the slime line */
         return moveSquare(m) === key;
       });
@@ -6537,6 +6537,36 @@ if (typeof document !== "undefined") {
       if (foresightOk(r, c)) { useForesight(r, c); return true; }
     } }
     return false;
+  }
+  /* Spit mode (Dec 30, Bobby: Gimple's moves looked crazy). Selecting Gimple
+     shows only his steps and shoves, plus a green Spit button on his corner;
+     tapping it shows only the slime lines. Tap it again to go back. */
+  var spitMode = null, spitBtn = null;
+  function spitOn() { return !!(spitMode && selected && spitMode.r === selected.r && spitMode.c === selected.c && spitMode.ply === ply); }
+  function spitFilter(ms) {
+    if (!ms || !ms.length) { return ms; }
+    var on = spitOn();
+    return ms.filter(function (m) { return on ? m.kind === "spit" : m.kind !== "spit"; });
+  }
+  function renderSpitBtn() {
+    var any = selected && selectedMoves.some(function (m) { return m.kind === "spit"; });
+    var show = any && !pendingChoice && !gameOver && viewIndex === null && !botTurnNow() && !remoteTurnNow();
+    if (!show) { if (spitBtn) { spitBtn.hidden = true; } return; }
+    if (!spitBtn) {
+      spitBtn = document.createElement("button"); spitBtn.type = "button"; spitBtn.id = "spitBtn";
+      spitBtn.setAttribute("aria-label", "Spit: show where Gimple's slime can land");
+      spitBtn.innerHTML = ACT_ICON.spit;
+      spitBtn.addEventListener("click", function (e) {
+        e.stopPropagation(); if (!selected) { return; }
+        spitMode = spitOn() ? null : { r: selected.r, c: selected.c, ply: ply };
+        render(colorName(turn) + " to move", spitOn() ? "Spit: tap a green square. Enemies on the slime are Stuck until it dries. Tap Spit again to go back." : "Tap a square to move Gimple.");
+      });
+      boardEl.appendChild(spitBtn);
+    }
+    var Ssq = boardEl.clientWidth / 9, r = selected.r, c = selected.c, fl = boardEl.classList.contains("flipped");
+    spitBtn.style.left = ((c + (fl ? 0.1 : 0.9)) * Ssq) + "px"; spitBtn.style.top = ((r + (fl ? 0.9 : 0.1)) * Ssq) + "px";
+    spitBtn.classList.toggle("on", spitOn());
+    spitBtn.hidden = false;
   }
   /* Raise: an arrow button above your selected Lorkiel when one of your pieces
      has fallen. It opens a row of simple icons, one per kind of fallen piece. */
