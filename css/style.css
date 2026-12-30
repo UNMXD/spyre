@@ -1840,3 +1840,11 @@ body.skin-frozen .sq.corner .coord, body.skin-frozen .sq.gone .coord { color: #6
 #charSelect .csRow { align-items: stretch; }
 #charSelect .csOr { align-self: center; }
 #charSelect .csCard { justify-content: flex-start; min-height: 196px; }
+
+/* How to play (Dec 30, Bobby): each piece's avatar in the list; open it and its board symbol comes first, then its moves. */
+#pieceList .ico .pcAv { width: 100%; height: 100%; display: block; border-radius: 6px; image-rendering: pixelated; box-shadow: 0 0 0 1px rgba(0,0,0,0.25); }
+#pieceList .pcBig { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
+#pieceList .pcBig > :first-child { position: relative; width: 64px; height: 64px; flex: none; }
+#pieceList .pcBig > :first-child svg { width: 100%; height: 100%; display: block; }
+#pieceList .pcBig span:last-child { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.7; }
+#pieceList details[open] .pcBig > :first-child { animation: csPop 0.35s cubic-bezier(.2,.9,.3,1.5); }

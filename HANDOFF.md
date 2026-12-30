@@ -787,3 +787,4 @@ Artifact: publish_files with every game file (index.html, css, js, assets) in mo
 - Dec 30: army preview: swapped pieces get a gold glow + underline (no tinted cell, which muddied the Harpoon); panel solid #150e08. Shipped.
 - Dec 30: character select cards stretch to equal height per pair (min 196px).
 - Dec 30: snail beast renamed GUHLUG (was Gimple) in all text; title still The Gleghleblydger. Shipped.
+- Dec 30: How to play piece list shows each piece's pixel avatar; opening a piece shows its board symbol (.pcBig, 64px) first, then its moves. Guhlug is a SLUG: new board icon (no shell: eye stalks, warty slimy body, drip) and new gross slug PX portrait; player text says slug.
