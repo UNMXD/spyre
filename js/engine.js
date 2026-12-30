@@ -10,7 +10,7 @@
 var ALL_DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
 var ORTHO_DIRS = [[-1,0],[0,-1],[0,1],[1,0]];
 var DIAG_DIRS = [[-1,-1],[-1,1],[1,-1],[1,1]];
-var NAME = { crumble:"the crumbling edge", wraith:"Nerborn", archer:"Birdsong", gargoyle:"Bembaat", highguard:"Mythas", spear:"Spear", wall:"Wall", mage:"Lorkiel", queen:"Empress", infantry:"Wermclaw", brute:"Drumm", harpoon:"Raster", slymander:"Gimple", jester:"Loon" };
+var NAME = { crumble:"the crumbling edge", wraith:"Nerborn", archer:"Birdsong", gargoyle:"Bembaat", highguard:"Mythas", spear:"Spear", wall:"Wall", mage:"Lorkiel", queen:"Empress", infantry:"Wermclaw", brute:"Drumm", harpoon:"Raster", slymander:"Guhlug", jester:"Loon" };
 var GUARD_LINE = ["gargoyle","archer","spear","highguard","wall","highguard","spear","archer","gargoyle"];
 
 /* The tower keeps crumbling: every CRUMBLE_EVERY half-moves (20 moves
@@ -156,7 +156,7 @@ function distracted(board, r, c, color) {
   }
   return false;
 }
-/* Gimple's slime: the squares each Gimple spat on, kept on him while he
+/* Guhlug's slime: the squares each Guhlug spat on, kept on him while he
    reloads (slime + spitCd). Gone when he's reloaded or dead. */
 function slimeAt(board, r, c) {
   for (var sr = 0; sr < 9; sr++) { for (var sc = 0; sc < 9; sc++) {
@@ -167,7 +167,7 @@ function slimeAt(board, r, c) {
 }
 function stuckAt(board, r, c, color) {
   var q = board[r] && board[r][c];
-  if (!q || q.type === "queen" || q.type === "wall" || q.type === "slymander") { return false; } /* no Gimple ever sticks, not even in an enemy Gimple's slime */
+  if (!q || q.type === "queen" || q.type === "wall" || q.type === "slymander") { return false; } /* no Guhlug ever sticks, not even in an enemy Guhlug's slime */
   var sc2 = slimeAt(board, r, c); return !!sc2 && sc2 !== color;
 }
 var STUCK_OK = { shoot: 1, haul: 1, spit: 1, raise: 1, stomp: 1, cleanse: 1 }; /* acts that leave the piece where it stands */
@@ -462,7 +462,7 @@ function baseMoves(board, color) {
       }
       /* Gargoyle on the edge: any square around him is off the board. */
       var gEdge = false;
-      /* Gimple, the Gleghleblydger (Dec 30; snail beast, swaps in for Drumm).
+      /* Guhlug, the Gleghleblydger (Dec 30; snail beast, swaps in for Drumm).
          Spit: slime on a line of 2 squares, straight or diagonal. The slime
          stays on those squares while he reloads (3 turns); any enemy on it,
          spat on or pushed/pulled in later, is Stuck: it can't move itself,
@@ -614,7 +614,7 @@ function baseMoves(board, color) {
   }
   /* Distracted: a piece beside an enemy Loon loses its special moves. */
   moves = moves.filter(function (m) { var q = board[m.fromR][m.fromC]; return !(q && specialMove(q, m) && distracted(board, m.fromR, m.fromC, q.color)); });
-  /* Stuck in Gimple's slime: no move that carries the piece itself anywhere. */
+  /* Stuck in Guhlug's slime: no move that carries the piece itself anywhere. */
   moves = moves.filter(function (m) { var q = board[m.fromR][m.fromC]; return !(q && !STUCK_OK[m.kind] && stuckAt(board, m.fromR, m.fromC, q.color)); });
   /* Promotion: a Vanguard that ends his move on the far edge becomes any
      piece but the Empress. Each choice is its own move. */
@@ -710,7 +710,7 @@ function applyMove(board, move) {
      changes how it looks and reads. Allies are never stunned. */
   /* Loon's Last Laugh (Dec 30, Bobby): shove him off and you die laughing.
      Only up-close kills (a shove, Bembaat's pull); arrows, Raster's chain and
-     Gimple's spit do nothing extra. res.laughed tells the UI who died. */
+     Guhlug's spit do nothing extra. res.laughed tells the UI who died. */
   if (res.fallen && res.fallen.type === "jester" && res.fallen.color !== color && (move.kind === "push" || move.kind === "pull")) {
     var kr = move.fromR, kc = move.fromC, km = nb[move.toR] && nb[move.toR][move.toC];
     if (km && km.color === color && km.type === board[move.fromR][move.fromC].type && !(nb[kr][kc] && nb[kr][kc].type === km.type && nb[kr][kc].color === color)) { kr = move.toR; kc = move.toC; }
@@ -724,7 +724,7 @@ function applyMove(board, move) {
     var pr = move.targetR + sdd * move.dirR, pc = move.targetC + sdd * move.dirC;
     /* A pinned Empress can't be moved by her own side next turn: no Recall,
        no swap, no friendly shove or pull. Her escape is cut off. */
-    if (!move.friendly && !move.blocked && !drop(pr, pc) && nb[pr][pc]) { var t = {}; for (var k2 in nb[pr][pc]) { t[k2] = nb[pr][pc][k2]; } t.pinned = true; if (t.type === "slymander") { t.slowPin = 1; } nb[pr][pc] = t; } /* Dec 30, Bobby: Gimple is a snail, an arrow pins him for 2 turns */
+    if (!move.friendly && !move.blocked && !drop(pr, pc) && nb[pr][pc]) { var t = {}; for (var k2 in nb[pr][pc]) { t[k2] = nb[pr][pc][k2]; } t.pinned = true; if (t.type === "slymander") { t.slowPin = 1; } nb[pr][pc] = t; } /* Dec 30, Bobby: Guhlug is a snail, an arrow pins him for 2 turns */
   }
   return res;
 }

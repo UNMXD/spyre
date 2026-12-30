@@ -15,7 +15,7 @@ if (typeof document !== "undefined") {
     /* Dec 29, from Bobby's icons: Raster's chained harpoon, Loon's jester mask. */
     harpoon:
       '<circle cx="6.6" cy="4.4" r="2.1" fill="none" stroke-width="1.7"/><circle cx="10.1" cy="7.9" r="2.1" fill="none" stroke-width="1.7"/><circle cx="13.6" cy="11.4" r="2.1" fill="none" stroke-width="1.7"/><circle cx="17.1" cy="14.9" r="2.1" fill="none" stroke-width="1.7"/><path d="M17.8 15.6 L22.6 20.4" stroke-width="2.6"/><path d="M34 31 L19.6 26.2 C21.8 25 23 23.8 23.6 22.4 L18.6 19.4 C21.2 18.8 23.4 19.4 24.6 20.6 C25.4 19.4 25.6 17.6 25 15.6 Z"/><path d="M24.2 21.8 L32.4 29.6"' + DETAIL,
-    /* Dec 30: Gimple, the snail beast: eye stalks, a fat slug body, a spiral shell on his back. */
+    /* Dec 30: Guhlug, the snail beast: eye stalks, a fat slug body, a spiral shell on his back. */
     slymander:
       '<path d="M4.8 30.4 C4.4 24.8 8 21.4 12.8 21.2 L27.2 21.6 C32 21.8 34.8 25.6 34.6 30.4 Z"/>' +
       '<path d="M8.8 21.8 L6.2 11.2" fill="none" stroke-width="2.4"/><path d="M12.6 21.2 L12.4 9.8" fill="none" stroke-width="2.4"/>' +
@@ -368,7 +368,7 @@ if (typeof document !== "undefined") {
     } }
     boardEl.querySelectorAll(".fxChainHold").forEach(function (e) { if (!keep[e.getAttribute("data-k")]) { e.remove(); } });
   }
-  /* Gimple's Spit: green globs arc out along the line and splat. */
+  /* Guhlug's Spit: green globs arc out along the line and splat. */
   function spitFx(z) {
     if (reduceMotion) { return; }
     var S = boardEl.clientWidth / 9;
@@ -1012,7 +1012,7 @@ if (typeof document !== "undefined") {
   var CO_COLOR = { slime: "#8ef03c", raise: "#5ee68f", spyre: "#c58aff", pin: "#ff3d1f", stone: "#7fe3c6", fall: "#b48cff", burn: "#d29aff", sac: "#d84cff",
     queen: "#ff2424", crumble: "#d8b46a", level: "#ffd24a", recall: "#fff2b8", balance: "#e8f3ff", tide: "#38d0e8", void: "#c9c3d6", fed: "#c58aff" };
   var CO_GRAD = {
-    slime:   ["#eaffc8", "#7fe830", "#2f6a0c"], /* Dec 30: Gimple's "Slimed!" in goopy green */
+    slime:   ["#eaffc8", "#7fe830", "#2f6a0c"], /* Dec 30: Guhlug's "Slimed!" in goopy green */
     pin:     ["#ffc2a8", "#ff3b24", "#8c0a0a"],
     stone:   ["#eafff8", "#5ee3c2", "#16756a"],
     fall:    ["#f2e2ff", "#a46bff", "#3e1690"],
@@ -1287,7 +1287,7 @@ if (typeof document !== "undefined") {
       else if (lead === 0 && !T.bal[x]) { T.bal[x] = 1; callout("balance", "Balance restored!", ""); }
     });
   }
-  /* Pieces stuck in Gimple's slime, keyed by piece id (they can move squares). */
+  /* Pieces stuck in Guhlug's slime, keyed by piece id (they can move squares). */
   var stuckBefore = {}, lastLaughed = null; /* lastLaughed: the shover that died laughing at Loon */
   function stuckSet(b) {
     var o = {};
@@ -1308,7 +1308,7 @@ if (typeof document !== "undefined") {
     }
     if (move.kind === "spit") {
       var stk = move.line.filter(function (q2) { var x = board[q2.r][q2.c]; return x && x.color !== mover.color && HELMFALL.stuckAt(board, q2.r, q2.c, x.color); }).length; /* enemies only */
-      if (stk) { callout("slime", "Slimed!", (stk === 2 ? "Two pieces are" : "A piece is") + " stuck in Gimple's slime.", !hitsMe(mover)); return; }
+      if (stk) { callout("slime", "Slimed!", (stk === 2 ? "Two pieces are" : "A piece is") + " stuck in Guhlug's slime.", !hitsMe(mover)); return; }
       return; /* slime on empty squares or only allies: no call, no announcer */
     }
     if (fallen && fallen.type === "jester" && lastLaughed) {
@@ -1338,7 +1338,7 @@ if (typeof document !== "undefined") {
     /* Dec 30 (Bobby): a piece shoved, pulled or reeled into the slime is Slimed! too. */
     if (move.kind !== "spit") {
       var nowStuck = stuckSet(board), newSt = Object.keys(nowStuck).filter(function (k) { return !stuckBefore[k]; });
-      if (newSt.length) { var ns = nowStuck[newSt[0]].p; callout("slime", "Slimed!", whose(ns) + " is stuck in Gimple's slime.", !hitsMe(ns)); return; }
+      if (newSt.length) { var ns = nowStuck[newSt[0]].p; callout("slime", "Slimed!", whose(ns) + " is stuck in Guhlug's slime.", !hitsMe(ns)); return; }
     }
     /* Loon steps up: name the first enemy he distracts. */
     if (mover.type === "jester") {
@@ -1886,10 +1886,10 @@ if (typeof document !== "undefined") {
   function cardStatus(p, r, c) {
     var nm = p.type === "queen" ? "She" : NAME[p.type];
     if (p.amused) { return ["mask", "Amused", nm + " is laughing hysterically at Loon's last joke and can't do a thing this turn."]; }
-    if (HELMFALL.stuckAt(board, r, c, p.color)) { return ["spit", "Stuck", nm + " is glued down in Gimple's slime: it can't move until the slime dries, but it can still act where it stands, and a shove can knock it out."]; }
+    if (HELMFALL.stuckAt(board, r, c, p.color)) { return ["spit", "Stuck", nm + " is glued down in Guhlug's slime: it can't move until the slime dries, but it can still act where it stands, and a shove can knock it out."]; }
     if (p.type === "slymander" && p.spitCd) { return ["spit", "Reloading", "Regurge ready in " + p.spitCd + (p.spitCd === 1 ? " turn." : " turns.")]; }
     if (p.stun) { return ["shoot", "Stunned", nm + " got reeled in by the chain and can't act this turn."]; }
-    if (p.pinned && p.type === "slymander") { return ["shoot", "Pinned", p.slowPin ? "An arrow nails the slow snail down: Gimple can't move for 2 turns." : "Still pinned: Gimple can't move this turn."]; }
+    if (p.pinned && p.type === "slymander") { return ["shoot", "Pinned", p.slowPin ? "An arrow nails the slow snail down: Guhlug can't move for 2 turns." : "Still pinned: Guhlug can't move this turn."]; }
     if (p.pinned) { return ["shoot", "Pinned", p.type === "queen" ? "An arrow nails her in place: no one can move her this turn." : nm + " is nailed in place by an arrow and can't move this turn."]; }
     if (p.type !== "queen" && p.type !== "wall" && HELMFALL.distracted(board, r, c, p.color)) { return ["mask", "Amused", "Loon has " + nm + " in stitches: no special until it steps away from him."]; }
     if (p.type !== "queen" && haunted(board, r, c, p.color)) { return ["stone", "Petrified", nm + " is frozen in fear, turned to stone by Nerborn. Free when Nerborn leaves."]; }
@@ -2047,7 +2047,7 @@ if (typeof document !== "undefined") {
     renderForesightBtn(); renderRaiseBtn(); renderSpitBtn();
     if (setupMode) { lastMovesEl.textContent = ""; } else { renderLog(); }
     renderChoice();
-    var markers = {}, badges = {}, spitZone = {}; /* spitZone: every square Gimple's slime would land on */
+    var markers = {}, badges = {}, spitZone = {}; /* spitZone: every square Guhlug's slime would land on */
     if (selected && leapTargets.length) {
       leapTargets.forEach(function (x) { markers[x.r + "," + x.c] = "leapmark"; });
     }
@@ -2135,7 +2135,7 @@ if (typeof document !== "undefined") {
 
           (lmHot[r + "," + c] ? (lastHot ? " last lastHot" : " last") : lmFrom[r + "," + c] ? (lastHot ? " lastFrom" : " last") : "");
         if (st.cls !== cls) { st.cls = cls; els.btn.className = cls; }
-        /* Gimple's slime: its own goop layer on the square, under the piece. */
+        /* Guhlug's slime: its own goop layer on the square, under the piece. */
         var gooOn = !!HELMFALL.slimeAt(board, r, c), gooEl = els.btn.querySelector(".slimeGoo");
         if (gooOn && !gooEl) { gooEl = document.createElement("span"); gooEl.className = "slimeGoo"; gooEl.setAttribute("aria-hidden", "true"); els.btn.insertBefore(gooEl, els.btn.firstChild); }
         else if (!gooOn && gooEl) { gooEl.remove(); }
@@ -5124,7 +5124,7 @@ if (typeof document !== "undefined") {
     wraith: "Leaps in an L. Enemies straight beside it turn half to stone, linked to it by a stony mist.",
     wall: "A moving shield. Stops arrows, and enemies can never move it.",
     harpoon: "Takes Birdsong's place if you pick him. Reel In: his chain flies down a straight or diagonal line and drags the first piece 1 square closer (it needs a gap). Pull enemies into your Drumm's reach or into the open Spyre, or pull your own pieces to safety. An enemy can be dragged into the open Spyre. Mythas's shield turns his hook.",
-    slymander: "Takes Drumm's place if you pick him (you can't have both). Regurge: he brings up slime onto 2 squares in a straight or diagonal line. The slime stays while he reloads (3 turns). Any enemy on it, spat on or shoved or pulled onto it later, is Stuck: it can't move itself, but it can still act where it stands, and a shove can knock it out. His own pieces ignore it. If Gimple dies, the slime dries at once. Slow: he's a snail, so an arrow pins him for 2 turns instead of 1.",
+    slymander: "Takes Drumm's place if you pick him (you can't have both). Regurge: he brings up slime onto 2 squares in a straight or diagonal line. The slime stays while he reloads (3 turns). Any enemy on it, spat on or shoved or pulled onto it later, is Stuck: it can't move itself, but it can still act where it stands, and a shove can knock it out. His own pieces ignore it. If Guhlug dies, the slime dries at once. Slow: he's a snail, so an arrow pins him for 2 turns instead of 1.",
     jester: "Takes Lorkiel's place if you pick him. Amused: any enemy straight beside him is laughing too hard to use its special (no shot, chain, charge, Recall, raise, double shove, sacrifice or pull, and Nerborn can't petrify). It can still step and shove, and it's free the moment it steps away. A pinned or stunned Loon distracts no one. Last Laugh: whoever shoves him off the tower or into the Spyre dies laughing with him. Killing him from range (an arrow, Raster's chain) is safe."
   };
   var GUIDE_ORDER = ["queen", "highguard", "infantry", "brute", "archer", "mage", "gargoyle", "wraith", "harpoon", "jester", "slymander"];
@@ -6576,7 +6576,7 @@ if (typeof document !== "undefined") {
     } }
     return false;
   }
-  /* Spit mode (Dec 30, Bobby: Gimple's moves looked crazy). Selecting Gimple
+  /* Spit mode (Dec 30, Bobby: Guhlug's moves looked crazy). Selecting Guhlug
      shows only his steps and shoves, plus a green Spit button on his corner;
      tapping it shows only the slime lines. Tap it again to go back. */
   var spitMode = null, spitBtn = null;
@@ -6592,12 +6592,12 @@ if (typeof document !== "undefined") {
     if (!show) { if (spitBtn) { spitBtn.hidden = true; } return; }
     if (!spitBtn) {
       spitBtn = document.createElement("button"); spitBtn.type = "button"; spitBtn.id = "spitBtn";
-      spitBtn.setAttribute("aria-label", "Regurge: show where Gimple's slime can land");
+      spitBtn.setAttribute("aria-label", "Regurge: show where Guhlug's slime can land");
       spitBtn.innerHTML = '<span class="sbIco">' + ACT_ICON.spit + '</span>';
       spitBtn.addEventListener("click", function (e) {
         e.stopPropagation(); if (!selected) { return; }
         spitMode = spitOn() ? null : { r: selected.r, c: selected.c, ply: ply };
-        render(colorName(turn) + " to move", spitOn() ? "Regurge: tap a green square. Enemies on the slime are Stuck until it dries. Tap the slime button again to go back." : "Tap a square to move Gimple.");
+        render(colorName(turn) + " to move", spitOn() ? "Regurge: tap a green square. Enemies on the slime are Stuck until it dries. Tap the slime button again to go back." : "Tap a square to move Guhlug.");
       });
       boardEl.appendChild(spitBtn);
     }
