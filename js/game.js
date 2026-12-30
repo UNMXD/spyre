@@ -1814,7 +1814,7 @@ if (typeof document !== "undefined") {
     archer: [["shoot", "Perfect Pitch", "Fires straight or diagonal, any distance. Knocks the target back 1 and pins it."], ["move", "Step & shove", "Steps 1, shoves 1."]],
     mage: [["raise", "Raise the dead", "Gives his life to bring a fallen piece back."], ["stone", "Petrify-proof", "Nerborn can't petrify him."], ["move", "Step & shove", "Steps 1, shoves 1."]],
     wraith: [["stone", "Stilltongue", "Passive: enemies straight beside it are struck with fear and turn to stone."], ["jump", "L-leap", "Leaps in an L, over anything."]],
-    harpoon: [["pull", "Reel In", "Chain down a line: drags the first piece 1 closer, friend or foe."], ["move", "Step & shove", "Steps 1, shoves 1."]],
+    harpoon: [["pull", "Reel In", "Chain down a line at the first piece: reel it 1 closer, or pull yourself across to it."], ["move", "Step & shove", "Steps 1, shoves 1."]],
     slymander: [["spit", "Regurge", "Slimes 2 squares in a line. Enemies on the slime, or pushed onto it, are Stuck until it dries (3 turns)."], ["move", "Step & shove", "Steps 1, shoves 1, any way."], ["weak", "Slow", "A slug: an arrow pins him for 2 turns, not 1."]],
     jester: [["stone", "Amused", "Passive: enemies straight beside him can't use their specials until they step away."], ["sacrifice", "Last Laugh", "Shove him off and you die laughing. Arrows and chains are safe."], ["move", "Step & shove", "Steps 1, shoves 1."]],
     gargoyle: [["sacrifice", "Sacrifice", "Enemy in front, drop behind him: he falls back and drags it down."], ["jump", "Jump 2", "Leaps 2 squares, over pieces."], ["pull", "Pull", "Steps back and drags a piece in."]]
@@ -2066,7 +2066,7 @@ if (typeof document !== "undefined") {
       else if (m.kind === "push") { key = m.toR + "," + m.toC; marker = "ring"; }
       else if (m.kind === "pull") { key = m.targetR + "," + m.targetC; marker = "ring pull"; }
       else if (m.kind === "draw") { key = m.targetR + "," + m.targetC; marker = "ring draw"; }
-      else if (m.kind === "haul") { key = m.targetR + "," + m.targetC; marker = "ring pull"; }
+      else if (m.kind === "haul" || m.kind === "grapple") { key = m.targetR + "," + m.targetC; marker = "ring pull"; }
       else if (m.kind === "spit") {
         /* Dec 30 (Bobby): like Birdsong's shots. Each slime square gets a ring
            with the slime badge; where a step is also possible, the pop-up
@@ -2795,7 +2795,7 @@ if (typeof document !== "undefined") {
 
   /* Where a move lands, for matching a tapped square. */
   function moveSquare(m) {
-    if (m.kind === "pull" || m.kind === "sacrifice" || m.kind === "shoot" || m.kind === "draw" || m.kind === "cleanse" || m.kind === "haul") {
+    if (m.kind === "pull" || m.kind === "sacrifice" || m.kind === "shoot" || m.kind === "draw" || m.kind === "cleanse" || m.kind === "haul" || m.kind === "grapple") {
       return m.targetR + "," + m.targetC;
     }
     return m.toR + "," + m.toC;
@@ -2887,7 +2887,7 @@ if (typeof document !== "undefined") {
       } else {
         /* Icons, no words: what the move does at a glance. */
         var k = o.move.kind;
-        var ic = k === "raise" ? "raise_" + o.move.raise : k === "push" ? "shove" : k === "pull" || k === "draw" || k === "haul" ? "pull" : k === "swap" ? (o.move.recall ? "recall" : "swap") :
+        var ic = k === "raise" ? "raise_" + o.move.raise : k === "push" ? "shove" : k === "pull" || k === "draw" || k === "haul" ? "pull" : k === "grapple" ? "move" : k === "swap" ? (o.move.recall ? "recall" : "swap") :
           k === "shoot" ? "shoot" : k === "spit" ? "spit" : k === "sacrifice" ? "sacrifice" : k === "cleanse" ? "cleanse" : k === "stomp" ? "stomp" : o.move.jump ? "jump" : "move";
         /* Shove and pull point the way the piece will go. */
         var rot = "";
@@ -3009,7 +3009,7 @@ if (typeof document !== "undefined") {
         return moveSquare(m) === key;
       });
       var options = matches.map(function (m) {
-        return { label: m.promote ? "become " + NAME[m.promote] : m.kind === "haul" ? "reel in" : CHOICE_WORD[m.kind], move: m };
+        return { label: m.promote ? "become " + NAME[m.promote] : m.kind === "haul" ? "reel it in" : m.kind === "grapple" ? "pull yourself to it" : CHOICE_WORD[m.kind], move: m };
       });
       /* Pop-ups show only actions, and only when there is a real choice.
          A single action happens right away; tap outside a pop-up to cancel. */
@@ -3165,6 +3165,10 @@ if (typeof document !== "undefined") {
       fx.hole = { r: m.toR, c: m.toC };
     } else if (m.kind === "spit") {
       fx.spit = { r: m.fromR, c: m.fromC, line: m.line };
+    } else if (m.kind === "grapple") {
+      /* Grapple: the chain hooks the piece, then Raster zips along it. */
+      fx.chain = { r1: m.fromR, c1: m.fromC, r2: m.targetR, c2: m.targetC };
+      slide(m.fromR, m.fromC, m.toR, m.toC, 260);
     } else if (m.kind === "haul") {
       /* Double Haul: the chain flies out, then the hooked piece (and the
          one behind it) are dragged in. */
@@ -5135,7 +5139,7 @@ if (typeof document !== "undefined") {
     gargoyle: "Jumps 2 squares over pieces, pulls enemies close, and with the drop right behind him can drag the enemy in front of him down.",
     wraith: "Leaps in an L. Enemies straight beside it turn half to stone, linked to it by a stony mist.",
     wall: "A moving shield. Stops arrows, and enemies can never move it.",
-    harpoon: "Takes Birdsong's place if you pick him. Reel In: his chain flies down a straight or diagonal line and drags the first piece 1 square closer (it needs a gap). Pull enemies into your Drumm's reach or into the open Spyre, or pull your own pieces to safety. An enemy can be dragged into the open Spyre. Mythas's shield turns his hook.",
+    harpoon: "Takes Birdsong's place if you pick him. His chain flies down a straight or diagonal line and hooks the first piece (it needs a gap), friend or foe. Then pick: Reel In drags that piece 1 square closer (an enemy can be dragged into the open Spyre), or Grapple pulls Raster himself across to the square right in front of it. Mythas's shield turns his hook.",
     slymander: "Takes Drumm's place if you pick him (you can't have both). Regurge: he brings up slime onto 2 squares in a straight or diagonal line. The slime stays while he reloads (3 turns). Any enemy on it, spat on or shoved or pulled onto it later, is Stuck: it can't move itself, but it can still act where it stands, and a shove can knock it out. His own pieces ignore it. If Guhlug dies, the slime dries at once. Slow: he's a slug, so an arrow pins him for 2 turns instead of 1.",
     jester: "Takes Lorkiel's place if you pick him. Amused: any enemy straight beside him is laughing too hard to use its special (no shot, chain, charge, Recall, raise, double shove, sacrifice or pull, and Nerborn can't petrify). It can still step and shove, and it's free the moment it steps away. A pinned or stunned Loon distracts no one. Last Laugh: whoever shoves him off the tower or into the Spyre dies laughing with him. Killing him from range (an arrow, Raster's chain) is safe."
   };
@@ -5446,6 +5450,7 @@ if (typeof document !== "undefined") {
     else if (k === "push" && move.heavy) { heavySound(S, t + HEAVY_HIT / 1000); voice("heave"); }
     else if (k === "stomp") { heavySound(S, t + 0.06); crashSound(S, t + 0.1); }
     else if (k === "spit") { voice("regurge"); } /* Bobby's own squirt recording */
+    else if (k === "grapple") { chainSound(S, t, 0.22); chainSound(S, t + 0.26, 0.4); }
     else if (k === "haul") { chainSound(S, t, 0.22); chainSound(S, t + 0.32, 0.45); contact(S, t + 0.62, 0.8, 0.6, 0); }
     else if (k === "swap" && move.jester) { contact(S, t, 1.3, 0.5, 0); contact(S, t + 0.12, 1.6, 0.45, 0); }
     else if (k === "cleanse") { chimeNote(S, t, 880, 0.9); chimeNote(S, t + 0.08, 1318.5, 0.7); chimeNote(S, t + 0.16, 1760, 0.5); }

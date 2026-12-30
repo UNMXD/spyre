@@ -173,7 +173,7 @@ function stuckAt(board, r, c, color) {
 var STUCK_OK = { shoot: 1, haul: 1, spit: 1, raise: 1, stomp: 1, cleanse: 1 }; /* acts that leave the piece where it stands */
 function specialMove(q, m) {
   var k = m.kind;
-  if (k === "shoot" || k === "haul" || k === "spit" || k === "raise" || k === "sacrifice" || k === "stomp" || k === "cleanse" || k === "draw") { return true; }
+  if (k === "shoot" || k === "haul" || k === "grapple" || k === "spit" || k === "raise" || k === "sacrifice" || k === "stomp" || k === "cleanse" || k === "draw") { return true; }
   if (q.type === "highguard" && k === "swap") { return true; }          /* Recall and swap */
   if (q.type === "infantry" && (m.charge || (k === "move" && Math.max(Math.abs(m.toR - m.fromR), Math.abs(m.toC - m.fromC)) > 1))) { return true; } /* the charge */
   if (q.type === "brute" && k === "push" && m.line && m.line.length > 1) { return true; } /* shoving two */
@@ -504,6 +504,9 @@ function baseMoves(board, color) {
             if (hFalls && ht.color === color) { break; }
             var l1 = [{ r: r + dr * hk, c: c + dc * hk, type: ht.type, color: ht.color }];
             moves.push({ fromR: r, fromC: c, toR: hR, toC: hC, kind: "haul", targetR: l1[0].r, targetC: l1[0].c, dirR: -dr, dirC: -dc, falls: hFalls, line: l1, friendly: ht.color === color });
+            /* Grapple (Dec 30, Bobby): or he pulls HIMSELF to it, landing on the
+               square right in front of the hooked piece (solid ground only). */
+            if (!hFalls) { moves.push({ fromR: r, fromC: c, toR: hR, toC: hC, kind: "grapple", targetR: l1[0].r, targetC: l1[0].c, dirR: dr, dirC: dc, friendly: ht.color === color }); }
             break;
           }
         }
@@ -749,6 +752,7 @@ function applyMoveRaw(board, move) {
     next[move.fromR][move.fromC] = Object.assign({}, mover, { spitCd: 4, slime: move.line.map(function (q) { return { r: q.r, c: q.c }; }) }); /* applyMove takes 1 off at once: 3 own turns to wait */
     return { board: next, fallen: null };
   }
+  if (move.kind === "grapple") { next[move.toR][move.toC] = mover; next[move.fromR][move.fromC] = null; return { board: next, fallen: null }; }
   if (move.kind === "haul") {
     var hl = move.line, ha = next[hl[0].r][hl[0].c], hb = hl[1] ? next[hl[1].r][hl[1].c] : null;
     next[hl[0].r][hl[0].c] = null; if (hl[1]) { next[hl[1].r][hl[1].c] = null; }
