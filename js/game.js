@@ -5855,7 +5855,7 @@ if (typeof document !== "undefined") {
   /* Announcer voice lines (Bobby's recordings: pitched down a touch,
      short dark reverb), played with the callout. */
   /* Voice lines live in assets/voice/. Each is fetched once at load so it plays on time. */
-  var VO_SRC = { regurge: "assets/voice/guhlug-squirt.mp3", hysterical: "assets/voice/vo3-hysterical.mp3", slimed: "assets/voice/vo3-slimed.mp3", amused: "assets/voice/vo3-amused.mp3", stun: "assets/voice/vo3-stunned.mp3", distract: "assets/voice/vo3-distracted.mp3", heave: "assets/voice/broth-light-touch.mp3", shield: "assets/voice/shield-block.mp3", pin: "assets/voice/vo3-pinned.mp3", stone: "assets/voice/vo3-petrified.mp3", fear: "assets/voice/fear-me.mp3", bird: "assets/voice/birdsong.mp3", sac: "assets/voice/vo3-sacrifice.mp3", fall: "assets/voice/vo3-banished.mp3", corner: "assets/voice/vo3-cornered.mp3" };
+  var VO_SRC = { regurge: "assets/voice/guhlug-squirt2.mp3", hysterical: "assets/voice/vo3-hysterical.mp3", slimed: "assets/voice/vo3-slimed.mp3", amused: "assets/voice/vo3-amused.mp3", stun: "assets/voice/vo3-stunned.mp3", distract: "assets/voice/vo3-distracted.mp3", heave: "assets/voice/broth-light-touch.mp3", shield: "assets/voice/shield-block.mp3", pin: "assets/voice/vo3-pinned.mp3", stone: "assets/voice/vo3-petrified.mp3", fear: "assets/voice/fear-me.mp3", bird: "assets/voice/birdsong.mp3", sac: "assets/voice/vo3-sacrifice.mp3", fall: "assets/voice/vo3-banished.mp3", corner: "assets/voice/vo3-cornered.mp3" };
   var voRaw = {}, voBuf = {};
   if (typeof fetch === "function") { Object.keys(VO_SRC).forEach(function (k) { voRaw[k] = fetch(VO_SRC[k]).then(function (r) { return r.arrayBuffer(); }).catch(function () { return null; }); }); }
   function voice(kind) {
