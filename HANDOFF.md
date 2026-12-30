@@ -785,3 +785,4 @@ Artifact: publish_files with every game file (index.html, css, js, assets) in mo
 - Dec 30: Last Laugh callout renamed 'Hysterical!' with Bobby's vo3-hysterical.mp3 (as-is). Shipped.
 - Dec 30: CHARACTER SELECT clearer (Bobby: looked like only 3 pieces): lead line 'Your whole army fights. Pick one from each pair.', pair labels (Archers x2 / Mage / Brutes x2), 'or' between cards, and #csArmy: a live preview of your two starting rows (swapped cells highlighted, pop on change), sticky at the bottom. Gimple's move renamed REGURGE in all player text (internal kind still 'spit'). Shipped.
 - Dec 30: army preview: swapped pieces get a gold glow + underline (no tinted cell, which muddied the Harpoon); panel solid #150e08. Shipped.
+- Dec 30: character select cards stretch to equal height per pair (min 196px).

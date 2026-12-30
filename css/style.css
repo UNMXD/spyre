@@ -1836,3 +1836,7 @@ body.skin-frozen .sq.corner .coord, body.skin-frozen .sq.gone .coord { color: #6
 #csArmy .csCell.sw svg { filter: drop-shadow(0 0 3px rgba(255,200,90,0.95)) drop-shadow(0 0 1px rgba(255,200,90,0.95)); }
 #csArmy .csCell.sw::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: -2px; height: 3px; border-radius: 2px; background: #e0a64a; box-shadow: 0 0 6px rgba(255,190,80,0.9); }
 #charSelect #csArmy { background: #150e08; }
+/* Cards in a pair always match heights (Dec 30, Bobby). */
+#charSelect .csRow { align-items: stretch; }
+#charSelect .csOr { align-self: center; }
+#charSelect .csCard { justify-content: flex-start; min-height: 196px; }
