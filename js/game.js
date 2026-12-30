@@ -18,15 +18,17 @@ if (typeof document !== "undefined") {
     /* Dec 30: Guhlug, the snail beast: eye stalks, a fat slug body, a spiral shell on his back. */
     /* Dec 30 (Bobby): Guhlug is a slug, no shell: eye stalks, a fat slimy body with warts, a drip. */
     slymander:
-      /* Dec 30 (Bobby): Guhlug as a head, front on: a slimy slug dome with two
-         eye stalks, a wide drooling mouth and warts. */
-      '<path d="M7.6 30.4 C6.2 24.6 7.4 19.2 11.2 16.4 C14 14.4 17 13.8 20 13.8 C23 13.8 26 14.4 28.8 16.4 C32.6 19.2 33.8 24.6 32.4 30.4 Z"/>' +
-      '<path d="M15.4 15 L12.2 7.4" fill="none" stroke-width="2.4"/><path d="M24.6 15 L27.8 7.4" fill="none" stroke-width="2.4"/>' +
-      '<circle cx="11.6" cy="5.8" r="3"/><circle cx="28.4" cy="5.8" r="3"/>' +
-      '<circle cx="11.9" cy="6" r="0.9"' + DETAIL + '<circle cx="28.1" cy="6" r="0.9"' + DETAIL +
-      '<path d="M11.8 22.4 C15.4 27.4 24.6 27.4 28.2 22.4 C24.4 24.4 15.6 24.4 11.8 22.4 Z"' + DETAIL +
-      '<path d="M17 25.6 C16.8 27.6 17.4 28.8 17 29.6 M23.4 25.8 C23.6 27 23.2 27.8 23.6 28.4"' + DETAIL +
-      '<circle cx="10.4" cy="24.4" r="0.8"' + DETAIL + '<circle cx="29.8" cy="25.6" r="0.7"' + DETAIL + '<circle cx="28.6" cy="21" r="0.6"' + DETAIL,
+      /* Dec 30 (Bobby's reference): Guhlug rearing up like a cobra from a slug
+         foot, a scaly hood behind, horned head, a vertical mouth slit. */
+      '<path d="M4.6 30.4 C5.6 27.4 9.8 26.6 15.4 26.8 L27.2 26.8 C30.4 26.8 33 28.2 33.8 30.4 Z"/>' +
+      '<path d="M8.4 27.2 C5.2 21 7.6 14 14.8 11.8 C14.2 17.2 15.4 22.4 18.8 27 Z"/>' +
+      '<path d="M16.4 27 C18 22.2 18.4 17.8 18 13.4 L23.8 13.4 C23.6 18.4 24.6 22.8 27.6 27 Z"/>' +
+      '<path d="M17.4 14.2 C16.8 10.4 18.4 7.4 20.9 7.4 C23.4 7.4 25 10.4 24.4 14.2 Z"/>' +
+      '<path d="M19.4 8.4 L16.2 1.9 M22.4 8.4 L25.6 1.9 M17.6 10.8 L12.6 8.8 M24.2 10.8 L29.2 8.8" fill="none" stroke-width="2"/>' +
+      '<circle cx="16" cy="1.7" r="1.5"/><circle cx="25.8" cy="1.7" r="1.5"/><circle cx="12.3" cy="8.7" r="1.1"/><circle cx="29.5" cy="8.7" r="1.1"/>' +
+      '<path d="M20.9 9.6 L20.9 18.6 M19.8 12.2 L22 12.2 M19.8 14.8 L22 14.8"' + DETAIL +
+      '<path d="M9.6 16.8 C10.8 17.8 12.2 17.6 13.2 16.4 M8.6 20.6 C9.8 21.6 11.4 21.4 12.4 20.2 M9.2 24.4 C10.4 25.4 12 25.2 13 24"' + DETAIL +
+      '<path d="M22.8 16 C23 20.4 23.8 23.8 25.8 26.6"' + DETAIL,
     jester:
       '<path d="M20 11 C17.4 7.6 14.4 5.6 11.4 5.6 L4 9.4 C2.8 12.8 2.8 16.4 4 19.6 C6.2 16.2 9 14.2 12.2 14.2 C15 14.2 17.6 15.4 20 17.6 Z"/>' +
       '<path d="M20 11 C22.6 7.6 25.6 5.6 28.6 5.6 L36 9.4 C37.2 12.8 37.2 16.4 36 19.6 C33.8 16.2 31 14.2 27.8 14.2 C25 14.2 22.4 15.4 20 17.6 Z"/>' +
