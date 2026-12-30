@@ -2891,11 +2891,12 @@ if (typeof document !== "undefined") {
           k === "shoot" ? "shoot" : k === "spit" ? "spit" : k === "sacrifice" ? "sacrifice" : k === "cleanse" ? "cleanse" : k === "stomp" ? "stomp" : o.move.jump ? "jump" : "move";
         /* Shove and pull point the way the piece will go. */
         var rot = "";
-        if (ic === "shove" || ic === "pull") {
-          var vr = ic === "shove" ? o.move.dirR : o.move.fromR - o.move.targetR;
-          var vc = ic === "shove" ? o.move.dirC : o.move.fromC - o.move.targetC;
-          /* Icons are drawn with shove pointing up and pull pointing down. */
-          var ang = Math.atan2(vr, vc) * 180 / Math.PI + (ic === "shove" ? 90 : -90) + (boardEl.classList.contains("flipped") ? 180 : 0);
+        if (ic === "shove" || ic === "pull" || ic === "grapple") {
+          /* Grapple points the opposite way to pull: Raster goes toward the piece. */
+          var vr = ic === "shove" ? o.move.dirR : ic === "grapple" ? o.move.targetR - o.move.fromR : o.move.fromR - o.move.targetR;
+          var vc = ic === "shove" ? o.move.dirC : ic === "grapple" ? o.move.targetC - o.move.fromC : o.move.fromC - o.move.targetC;
+          /* Icons are drawn with shove and grapple pointing up, pull pointing down. */
+          var ang = Math.atan2(vr, vc) * 180 / Math.PI + (ic === "pull" ? -90 : 90) + (boardEl.classList.contains("flipped") ? 180 : 0);
           rot = ' style="transform: rotate(' + Math.round(ang) + 'deg)"';
         }
         inner = '<span class="ico ' + ic + '"' + rot + '>' + ACT_ICON[ic] + "</span>";
