@@ -1815,7 +1815,7 @@ if (typeof document !== "undefined") {
     mage: [["raise", "Raise the dead", "Gives his life to bring a fallen piece back."], ["stone", "Petrify-proof", "Nerborn can't petrify him."], ["move", "Step & shove", "Steps 1, shoves 1."]],
     wraith: [["stone", "Stilltongue", "Passive: enemies straight beside it are struck with fear and turn to stone."], ["jump", "L-leap", "Leaps in an L, over anything."]],
     harpoon: [["pull", "Reel In", "Chain down a line: drags the first piece 1 closer, friend or foe."], ["move", "Step & shove", "Steps 1, shoves 1."]],
-    slymander: [["spit", "Spit", "Slimes 2 squares in a line. Enemies on the slime, or pushed onto it, are Stuck until it dries (3 turns)."], ["move", "Step & shove", "Steps 1, shoves 1, any way."], ["weak", "Slow", "A snail: an arrow pins him for 2 turns, not 1."]],
+    slymander: [["spit", "Regurge", "Slimes 2 squares in a line. Enemies on the slime, or pushed onto it, are Stuck until it dries (3 turns)."], ["move", "Step & shove", "Steps 1, shoves 1, any way."], ["weak", "Slow", "A snail: an arrow pins him for 2 turns, not 1."]],
     jester: [["stone", "Amused", "Passive: enemies straight beside him can't use their specials until they step away."], ["sacrifice", "Last Laugh", "Shove him off and you die laughing. Arrows and chains are safe."], ["move", "Step & shove", "Steps 1, shoves 1."]],
     gargoyle: [["sacrifice", "Sacrifice", "Enemy in front, drop behind him: he falls back and drags it down."], ["jump", "Jump 2", "Leaps 2 squares, over pieces."], ["pull", "Pull", "Steps back and drags a piece in."]]
   };
@@ -1887,7 +1887,7 @@ if (typeof document !== "undefined") {
     var nm = p.type === "queen" ? "She" : NAME[p.type];
     if (p.amused) { return ["mask", "Amused", nm + " is laughing hysterically at Loon's last joke and can't do a thing this turn."]; }
     if (HELMFALL.stuckAt(board, r, c, p.color)) { return ["spit", "Stuck", nm + " is glued down in Gimple's slime: it can't move until the slime dries, but it can still act where it stands, and a shove can knock it out."]; }
-    if (p.type === "slymander" && p.spitCd) { return ["spit", "Reloading", "Spit ready in " + p.spitCd + (p.spitCd === 1 ? " turn." : " turns.")]; }
+    if (p.type === "slymander" && p.spitCd) { return ["spit", "Reloading", "Regurge ready in " + p.spitCd + (p.spitCd === 1 ? " turn." : " turns.")]; }
     if (p.stun) { return ["shoot", "Stunned", nm + " got reeled in by the chain and can't act this turn."]; }
     if (p.pinned && p.type === "slymander") { return ["shoot", "Pinned", p.slowPin ? "An arrow nails the slow snail down: Gimple can't move for 2 turns." : "Still pinned: Gimple can't move this turn."]; }
     if (p.pinned) { return ["shoot", "Pinned", p.type === "queen" ? "An arrow nails her in place: no one can move her this turn." : nm + " is nailed in place by an arrow and can't move this turn."]; }
@@ -2789,7 +2789,7 @@ if (typeof document !== "undefined") {
     return m.toR + "," + m.toC;
   }
   var CHOICE_WORD = { move: "move", push: "push", swap: "swap", pull: "pull", stomp: "Fat Foot",
-    shoot: "shoot", spit: "spit", sacrifice: "pull over the cliff" };
+    shoot: "shoot", spit: "regurge", sacrifice: "pull over the cliff" };
   /* Choice icons, drawn pointing north and turned toward the action.
      Push: one bold arrow the way the piece is driven. Swap: two arrows
      passing each other. Pull: arrow back toward Bembaat.
@@ -4382,11 +4382,42 @@ if (typeof document !== "undefined") {
      handlers: the first press opens it, Fight presses the button again. */
   var CS_SLOTS = [["archer", ["archer", "harpoon"]], ["mage", ["mage", "jester"]], ["brute", ["brute", "slymander"]]];
   var csEl = document.getElementById("charSelect"), csSlots = document.getElementById("csSlots"), csPass = false, csNext = null;
+  var CS_LABEL = { archer: "Archers \u00d72", mage: "Mage", brute: "Brutes \u00d72" };
+  var csPrevArmy = null;
+  /* Dec 30 (Bobby): your two starting rows, live, so you see where each swap goes. */
+  function csArmy(color, lo) {
+    var b = applyLoadoutFor(initialBoard(), color, lo), rows = [];
+    for (var r = 0; r < 9; r++) { if (b[r].some(function (q) { return q && q.color === color && q.type !== "wall"; })) { rows.push(r); } }
+    if (color === "b") { rows.reverse(); } /* your front row on top, as you'd see it */
+    var base = initialBoard(), html = "", now = [];
+    rows.forEach(function (r) {
+      html += '<div class="csArmyRow">';
+      for (var i = 0; i < 9; i++) {
+        var c = color === "b" ? 8 - i : i, q = b[r][c];
+        if (!q || q.color !== color) { if (c > 0 && c < 8) { html += '<span class="csCell"></span>'; } continue; }
+        var swapped = base[r][c] && base[r][c].type !== q.type, k = r + "," + c + q.type; now.push(k);
+        var fresh = swapped && csPrevArmy && csPrevArmy.indexOf(k) < 0;
+        html += '<span class="csCell piece ' + color + " " + q.type + (swapped ? " sw" : "") + (fresh ? " pop" : "") + '">' + pieceSvg(q.type) + "</span>";
+      }
+      html += "</div>";
+    });
+    csPrevArmy = now;
+    return '<div id="csArmy"><p class="csNote">Your starting army</p>' + html + "</div>";
+  }
+  function applyLoadoutFor(b, color, lo) {
+    for (var r = 0; r < 9; r++) { for (var c = 0; c < 9; c++) { var p = b[r][c]; if (!p || p.color !== color) { continue; }
+      if (p.type === "archer" && lo.archer === "harpoon") { b[r][c] = Object.assign({}, p, { type: "harpoon" }); }
+      else if (p.type === "mage" && lo.mage === "jester") { b[r][c] = Object.assign({}, p, { type: "jester" }); }
+      else if (p.type === "brute" && lo.brute === "slymander") { b[r][c] = Object.assign({}, p, { type: "slymander" }); } } }
+    return b;
+  }
   function csPaint(color, lo) {
-    csSlots.innerHTML = "";
+    csSlots.innerHTML = '<p class="csNote csLead">Your whole army fights. Pick one from each pair.</p>';
     CS_SLOTS.forEach(function (sl) {
+      var lab = document.createElement("p"); lab.className = "csPair"; lab.textContent = CS_LABEL[sl[0]] || ""; csSlots.appendChild(lab);
       var row = document.createElement("div"); row.className = "csRow";
-      sl[1].forEach(function (t) {
+      sl[1].forEach(function (t, ti) {
+        if (ti === 1) { var or = document.createElement("span"); or.className = "csOr"; or.textContent = "or"; row.appendChild(or); }
         var b = document.createElement("button"); b.type = "button"; b.className = "csCard" + (lo[sl[0]] === t ? " on" : "");
         b.setAttribute("aria-pressed", lo[sl[0]] === t ? "true" : "false");
         var sp = (CARD_MOVES[t] || [])[0] || ["", "", ""];
@@ -4396,9 +4427,10 @@ if (typeof document !== "undefined") {
       });
       csSlots.appendChild(row);
     });
+    csSlots.insertAdjacentHTML("beforeend", csArmy(color, lo));
   }
   function csOpen(color, lo, who, done) {
-    document.getElementById("csWho").textContent = who; csNext = done; csPaint(color, lo); csEl.hidden = false;
+    document.getElementById("csWho").textContent = who; csNext = done; csPrevArmy = null; csPaint(color, lo); csEl.hidden = false;
   }
   document.getElementById("csGo").addEventListener("click", function () { csEl.hidden = true; var d = csNext; csNext = null; if (d) { d(); } });
   document.getElementById("csBack").addEventListener("click", function () { csEl.hidden = true; csNext = null; });
@@ -5092,7 +5124,7 @@ if (typeof document !== "undefined") {
     wraith: "Leaps in an L. Enemies straight beside it turn half to stone, linked to it by a stony mist.",
     wall: "A moving shield. Stops arrows, and enemies can never move it.",
     harpoon: "Takes Birdsong's place if you pick him. Reel In: his chain flies down a straight or diagonal line and drags the first piece 1 square closer (it needs a gap). Pull enemies into your Drumm's reach or into the open Spyre, or pull your own pieces to safety. An enemy can be dragged into the open Spyre. Mythas's shield turns his hook.",
-    slymander: "Takes Drumm's place if you pick him (you can't have both). Spit: slime on 2 squares in a straight or diagonal line. The slime stays while he reloads (3 turns). Any enemy on it, spat on or shoved or pulled onto it later, is Stuck: it can't move itself, but it can still act where it stands, and a shove can knock it out. His own pieces ignore it. If Gimple dies, the slime dries at once. Slow: he's a snail, so an arrow pins him for 2 turns instead of 1.",
+    slymander: "Takes Drumm's place if you pick him (you can't have both). Regurge: he brings up slime onto 2 squares in a straight or diagonal line. The slime stays while he reloads (3 turns). Any enemy on it, spat on or shoved or pulled onto it later, is Stuck: it can't move itself, but it can still act where it stands, and a shove can knock it out. His own pieces ignore it. If Gimple dies, the slime dries at once. Slow: he's a snail, so an arrow pins him for 2 turns instead of 1.",
     jester: "Takes Lorkiel's place if you pick him. Amused: any enemy straight beside him is laughing too hard to use its special (no shot, chain, charge, Recall, raise, double shove, sacrifice or pull, and Nerborn can't petrify). It can still step and shove, and it's free the moment it steps away. A pinned or stunned Loon distracts no one. Last Laugh: whoever shoves him off the tower or into the Spyre dies laughing with him. Killing him from range (an arrow, Raster's chain) is safe."
   };
   var GUIDE_ORDER = ["queen", "highguard", "infantry", "brute", "archer", "mage", "gargoyle", "wraith", "harpoon", "jester", "slymander"];
@@ -6560,12 +6592,12 @@ if (typeof document !== "undefined") {
     if (!show) { if (spitBtn) { spitBtn.hidden = true; } return; }
     if (!spitBtn) {
       spitBtn = document.createElement("button"); spitBtn.type = "button"; spitBtn.id = "spitBtn";
-      spitBtn.setAttribute("aria-label", "Spit: show where Gimple's slime can land");
+      spitBtn.setAttribute("aria-label", "Regurge: show where Gimple's slime can land");
       spitBtn.innerHTML = '<span class="sbIco">' + ACT_ICON.spit + '</span>';
       spitBtn.addEventListener("click", function (e) {
         e.stopPropagation(); if (!selected) { return; }
         spitMode = spitOn() ? null : { r: selected.r, c: selected.c, ply: ply };
-        render(colorName(turn) + " to move", spitOn() ? "Spit: tap a green square. Enemies on the slime are Stuck until it dries. Tap Spit again to go back." : "Tap a square to move Gimple.");
+        render(colorName(turn) + " to move", spitOn() ? "Regurge: tap a green square. Enemies on the slime are Stuck until it dries. Tap the slime button again to go back." : "Tap a square to move Gimple.");
       });
       boardEl.appendChild(spitBtn);
     }
