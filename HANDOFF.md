@@ -795,3 +795,4 @@ Artifact: publish_files with every game file (index.html, css, js, assets) in mo
 - Dec 30: Grapple picker icon = the pull icon flipped (arrow up to a bar).
 - Dec 30: Grapple picker icon rotates toward the hooked piece (opposite of the reel-in pull icon, which points at Raster).
 - Dec 30: Grapple chain animates like a measuring tape: shoots out (0-250 ms), hook stays in the target, chain's start moves with Raster to the landing square while it shortens (260-450 ms), then fades. chainFx z.land.
+- Dec 30: Guhlug board icon is now a front-on slug HEAD (dome, eye stalks with pupils, wide drooling grin, side warts).

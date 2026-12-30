@@ -18,13 +18,15 @@ if (typeof document !== "undefined") {
     /* Dec 30: Guhlug, the snail beast: eye stalks, a fat slug body, a spiral shell on his back. */
     /* Dec 30 (Bobby): Guhlug is a slug, no shell: eye stalks, a fat slimy body with warts, a drip. */
     slymander:
-      '<path d="M4.4 30.4 C3.8 24.2 7.4 19.6 12.8 18.6 C16.4 18 19.4 19.2 22.4 21 C26.2 23.2 30.6 23.6 33.6 25.2 C35.6 26.4 36 28.6 35.4 30.4 Z"/>' +
-      '<path d="M9.6 19.4 L6.4 9.4" fill="none" stroke-width="2.4"/><path d="M13.8 18.8 L13.4 7.8" fill="none" stroke-width="2.4"/>' +
-      '<circle cx="6" cy="7.6" r="2.6"/><circle cx="13.4" cy="6" r="2.6"/>' +
-      '<path d="M7.6 25.4 C9.8 27 12.6 27 14.4 25.2"' + DETAIL +
-      '<path d="M19.4 23.6 C21.4 25.2 21.2 27 19.4 27.6 M26 25.6 C27.6 26.6 27.6 28 26.2 28.6"' + DETAIL +
-      '<circle cx="17.2" cy="21.8" r="0.9"' + DETAIL + '<circle cx="23.6" cy="24.2" r="0.9"' + DETAIL + '<circle cx="30" cy="26.2" r="0.8"' + DETAIL +
-      '<path d="M5.4 30.4 C5.6 32.4 7.6 32.4 7.4 30.4"' + DETAIL,
+      /* Dec 30 (Bobby): Guhlug as a head, front on: a slimy slug dome with two
+         eye stalks, a wide drooling mouth and warts. */
+      '<path d="M7.6 30.4 C6.2 24.6 7.4 19.2 11.2 16.4 C14 14.4 17 13.8 20 13.8 C23 13.8 26 14.4 28.8 16.4 C32.6 19.2 33.8 24.6 32.4 30.4 Z"/>' +
+      '<path d="M15.4 15 L12.2 7.4" fill="none" stroke-width="2.4"/><path d="M24.6 15 L27.8 7.4" fill="none" stroke-width="2.4"/>' +
+      '<circle cx="11.6" cy="5.8" r="3"/><circle cx="28.4" cy="5.8" r="3"/>' +
+      '<circle cx="11.9" cy="6" r="0.9"' + DETAIL + '<circle cx="28.1" cy="6" r="0.9"' + DETAIL +
+      '<path d="M11.8 22.4 C15.4 27.4 24.6 27.4 28.2 22.4 C24.4 24.4 15.6 24.4 11.8 22.4 Z"' + DETAIL +
+      '<path d="M17 25.6 C16.8 27.6 17.4 28.8 17 29.6 M23.4 25.8 C23.6 27 23.2 27.8 23.6 28.4"' + DETAIL +
+      '<circle cx="10.4" cy="24.4" r="0.8"' + DETAIL + '<circle cx="29.8" cy="25.6" r="0.7"' + DETAIL + '<circle cx="28.6" cy="21" r="0.6"' + DETAIL,
     jester:
       '<path d="M20 11 C17.4 7.6 14.4 5.6 11.4 5.6 L4 9.4 C2.8 12.8 2.8 16.4 4 19.6 C6.2 16.2 9 14.2 12.2 14.2 C15 14.2 17.6 15.4 20 17.6 Z"/>' +
       '<path d="M20 11 C22.6 7.6 25.6 5.6 28.6 5.6 L36 9.4 C37.2 12.8 37.2 16.4 36 19.6 C33.8 16.2 31 14.2 27.8 14.2 C25 14.2 22.4 15.4 20 17.6 Z"/>' +
