@@ -1,0 +1,947 @@
+/* Living Score: an adaptive music engine.
+   A project holds presets; each preset is a full setup of groups and tracks.
+   Sounds come from a connected folder, Dropbox links, files kept in this
+   browser, or the bundled Spyre demo stems. */
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function uid() { return Math.random().toString(36).slice(2, 9); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  var DEMO_BASE = "../assets/music/layers/";
+  var AUDIO_EXT = /\.(mp3|wav|ogg|oga|m4a|aac|aif|aiff|flac|caf|webm)$/i;
+
+  /* ---------- Project ---------- */
+  var FX_KINDS = { reverb: "Reverb", delay: "Echo", filter: "Muffle" };
+  function fxOff() { return { reverb: { on: false, chance: 25, max: 65, ramp: 8 }, delay: { on: false, chance: 25, max: 50, ramp: 6 }, filter: { on: false, chance: 25, max: 60, ramp: 10 } }; }
+  function newTrack(name, file, group) { return { id: uid(), name: name, file: file || "", url: "", group: group, vol: 0.8, chance: 100, minMove: 0, maxMove: 999, minInt: 0, maxInt: 100, color: "", tags: [], fx: fxOff() }; }
+  function T(id, name, file, group, vol, chance, minMove, tags, extra) {
+    var t = newTrack(name, file + ".mp3", group); t.id = id; t.vol = vol; t.chance = chance; t.minMove = minMove; t.tags = tags || [];
+    if (extra) { for (var k in extra) { t[k] = extra[k]; } }
+    return t;
+  }
+  function withFx(kind) { var f = fxOff(); f[kind].on = true; return f; }
+  function DEMO() {
+    return {
+      app: "living-score", v: 3, name: "Spyre soundtrack", demo: true, active: 0,
+      presets: [{
+        name: "Main",
+        groups: [
+          { id: "orch", name: "Orchestra", color: "#ffb547", sig: "4/4", bpm: "", bars: 64, quant: 16, minMove: 0, maxMove: 999, minInt: 0, maxInt: 54, weight: 3 },
+          { id: "epic", name: "Epic", color: "#ff4d6d", sig: "4/4", bpm: "90", bars: 12, quant: 6, minMove: 0, maxMove: 999, minInt: 55, maxInt: 100, weight: 2 },
+          { id: "guitar", name: "Guitar", color: "#5b8cff", sig: "", bpm: "125", bars: 21, quant: 3, minMove: 25, maxMove: 999, minInt: 0, maxInt: 100, weight: 1 },
+          { id: "free", name: "Over anything", color: "#4dffb0", free: true }
+        ],
+        tracks: [
+          T("g1", "Part 1", "gameplay2-1", "orch", 0.7, 100, 0, ["base"]),
+          T("g5", "Part 5", "gameplay2-5", "orch", 1.0, 100, 5, ["strings"]),
+          T("g8", "Part 8", "gameplay2-8", "orch", 0.95, 100, 8, []),
+          T("g12", "Part 12", "gameplay2-12", "orch", 0.6, 100, 12, []),
+          T("g15", "Part 15", "gameplay2-15", "orch", 0.6, 100, 15, []),
+          T("g20", "Part 20", "gameplay2-20", "orch", 1.0, 100, 20, ["drums"]),
+          T("g22", "Part 22", "gameplay2-22", "orch", 0.7, 100, 22, []),
+          T("g25", "Part 25", "gameplay2-25", "orch", 0.7, 100, 25, []),
+          T("g30", "Part 30", "gameplay2-30", "orch", 0.7, 100, 30, []),
+          T("gR", "Random", "gameplay2-random", "orch", 1.0, 35, 0, ["random", "texture"], { fx: withFx("reverb") }),
+          T("eS", "Simple guitar", "epic-simple", "epic", 0.8, 100, 0, ["base"], { maxMove: 19 }),
+          T("e2", "Epic 2", "epic-2", "epic", 0.9, 100, 0, []),
+          T("e3", "Epic 3", "epic-3", "epic", 0.9, 100, 10, []),
+          T("e4", "Epic 4", "epic-4", "epic", 0.98, 100, 20, ["war"]),
+          T("e5", "Epic 5", "epic-5", "epic", 0.98, 100, 20, ["war"]),
+          T("e6", "Epic 6", "epic-6", "epic", 1.0, 40, 0, ["climax"], { minInt: 75 }),
+          T("gr", "Rhythm", "guitar-rhythm", "guitar", 0.7, 100, 0, ["base"]),
+          T("gl", "Lead", "guitar-lead", "guitar", 0.94, 40, 0, ["lead"], { fx: withFx("delay") }),
+          T("ga", "Anywhere", "guitar-anywhere", "guitar", 0.72, 35, 0, ["lead"]),
+          T("ga2", "Anywhere 2", "guitar-anywhere2", "guitar", 0.55, 30, 0, ["lead"]),
+          T("g7", "Guitar 7", "guitar-7", "guitar", 0.43, 100, 6, ["backing"]),
+          T("g8x", "Guitar 8", "guitar-8", "guitar", 0.68, 100, 12, ["backing"]),
+          T("g9", "Guitar 9", "guitar-9", "guitar", 0.94, 100, 12, ["backing"])
+        ]
+      }]
+    };
+  }
+  function BLANK() {
+    return { app: "living-score", v: 3, name: "Untitled score", demo: false, active: 0, presets: [{ name: "Main", groups: [{ id: uid(), name: "Part A", color: "#3ee7ff", sig: "4/4", bpm: "", bars: 16, quant: 4, minMove: 0, maxMove: 999, minInt: 0, maxInt: 100, weight: 1 }, { id: "free", name: "Over anything", color: "#4dffb0", free: true }], tracks: [] }] };
+  }
+  function validProject(p) { return p && p.app === "living-score" && Array.isArray(p.presets) && p.presets.length && p.presets.every(function (s) { return Array.isArray(s.groups) && Array.isArray(s.tracks); }); }
+
+  var KEY = "livingScore.project.v3";
+  var project, cfg;
+  try { project = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { project = null; }
+  if (!validProject(project)) { project = DEMO(); }
+  function useActive() { project.active = Math.min(project.active || 0, project.presets.length - 1); cfg = project.presets[project.active]; }
+  useActive();
+  var dirty = false, saveTimer = null, fileHandle = null;
+  function changed() {
+    dirty = true; $("saveBtn").classList.add("dirty");
+    clearTimeout(saveTimer); saveTimer = setTimeout(function () { try { localStorage.setItem(KEY, JSON.stringify(project)); } catch (e) {} }, 300);
+  }
+
+  /* ---------- Browser storage: dropped audio files and the folder handle ---------- */
+  var db = null, idbNames = {};
+  var dbReady = new Promise(function (res) {
+    try {
+      var rq = indexedDB.open("livingScore", 2);
+      rq.onupgradeneeded = function () { var d = rq.result; if (!d.objectStoreNames.contains("audio")) { d.createObjectStore("audio"); } if (!d.objectStoreNames.contains("handles")) { d.createObjectStore("handles"); } };
+      rq.onsuccess = function () {
+        db = rq.result;
+        try { var k = db.transaction("audio").objectStore("audio").getAllKeys(); k.onsuccess = function () { (k.result || []).forEach(function (n) { idbNames[n] = true; }); res(); }; k.onerror = function () { res(); }; } catch (e) { res(); }
+      };
+      rq.onerror = function () { res(); };
+    } catch (e) { res(); }
+  });
+  function dbPut(store, key, val) { return new Promise(function (res) { try { var tx = db.transaction(store, "readwrite"); tx.objectStore(store).put(val, key); tx.oncomplete = function () { res(true); }; tx.onerror = function () { res(false); }; } catch (e) { res(false); } }); }
+  function dbGet(store, key) { return new Promise(function (res) { try { var r = db.transaction(store).objectStore(store).get(key); r.onsuccess = function () { res(r.result || null); }; r.onerror = function () { res(null); }; } catch (e) { res(null); } }); }
+
+  /* ---------- Sound sources ---------- */
+  var folder = { name: "", files: {}, handle: null, needsPermission: false };
+  function fileKey(name) { return String(name || "").split("/").pop().toLowerCase(); }
+  function dropboxDirect(u) {
+    try {
+      var x = new URL(u.trim());
+      if (/(^|\.)dropbox\.com$/.test(x.hostname)) { x.hostname = "dl.dropboxusercontent.com"; x.searchParams.delete("dl"); x.searchParams.delete("raw"); }
+      return x.toString();
+    } catch (e) { return u; }
+  }
+  function nameFromUrl(u) { try { return decodeURIComponent(new URL(u.trim()).pathname.split("/").pop()); } catch (e) { return ""; } }
+  function sourceOf(t) {
+    var k = fileKey(t.file);
+    if (k && folder.files[k]) { return "Folder"; }
+    if (k && idbNames["file:" + k]) { return "This browser"; }
+    if (t.url) { return "Dropbox"; }
+    if (project.demo && t.file) { return "Demo"; }
+    return "Missing";
+  }
+  function fetchBytes(t) {
+    var k = fileKey(t.file);
+    if (k && folder.files[k]) { return folder.files[k].arrayBuffer(); }
+    if (k && idbNames["file:" + k]) { return dbGet("audio", "file:" + k).then(function (b) { return b ? b.arrayBuffer() : null; }); }
+    var u = t.url ? dropboxDirect(t.url) : (project.demo && t.file ? DEMO_BASE + encodeURIComponent(t.file) : "");
+    if (!u) { return Promise.resolve(null); }
+    return fetch(u).then(function (r) { if (!r.ok) { throw new Error("HTTP " + r.status); } return r.arrayBuffer(); });
+  }
+  function scanDir(handle, prefix, out) {
+    return (async function () {
+      for await (var entry of handle.values()) {
+        if (entry.kind === "file" && AUDIO_EXT.test(entry.name)) { out[entry.name.toLowerCase()] = await entry.getFile(); }
+        else if (entry.kind === "directory" && prefix.split("/").length < 4) { await scanDir(entry, prefix + entry.name + "/", out); }
+      }
+      return out;
+    })();
+  }
+  function useFolderHandle(h) {
+    return scanDir(h, "", {}).then(function (files) {
+      folder = { name: h.name, files: files, handle: h, needsPermission: false };
+      dbPut("handles", "folder", h); afterSourcesChanged();
+      toast("Connected " + h.name + ": " + Object.keys(files).length + " sounds");
+    });
+  }
+  function connectFolder() {
+    if (window.showDirectoryPicker) {
+      window.showDirectoryPicker({ id: "livingscore", mode: "read" }).then(useFolderHandle).catch(function (e) { if (e && e.name !== "AbortError") { toast("Couldn't open that folder"); } });
+    } else { $("folderInput").click(); }
+  }
+  $("folderInput").addEventListener("change", function () {
+    var files = {}, first = "";
+    Array.prototype.forEach.call(this.files, function (f) { if (AUDIO_EXT.test(f.name)) { files[f.name.toLowerCase()] = f; if (!first) { first = (f.webkitRelativePath || "").split("/")[0]; } } });
+    folder = { name: first || "Folder", files: files, handle: null, needsPermission: false };
+    this.value = ""; afterSourcesChanged(); toast("Connected " + folder.name + ": " + Object.keys(files).length + " sounds");
+  });
+  function reconnectFolder() {
+    var h = folder.handle; if (!h) { return connectFolder(); }
+    h.requestPermission({ mode: "read" }).then(function (p) { if (p === "granted") { useFolderHandle(h); } }).catch(function () { connectFolder(); });
+  }
+  dbReady.then(function () {
+    return dbGet("handles", "folder").then(function (h) {
+      if (!h || !h.queryPermission) { return; }
+      return h.queryPermission({ mode: "read" }).then(function (p) {
+        if (p === "granted") { return useFolderHandle(h); }
+        folder = { name: h.name, files: {}, handle: h, needsPermission: true }; paintSources();
+      });
+    });
+  }).catch(function () {}).then(function () { paintSources(); warmAll(); });
+
+  function afterSourcesChanged() {
+    Object.keys(bufs).forEach(function (id) { if (!live[id]) { delete bufs[id]; } });
+    peaks = {}; warmQueue = null; paintSources(); renderMain(); warmAll();
+  }
+
+  /* ---------- Audio engine ---------- */
+  var state = { move: 0, auto: false, autoSec: 20, autoAt: 0 };
+  var ctx = null, masterG = null, analyser = null, reverb = null, delay = null, delayFb = null;
+  var bufs = {}, loading = {}, peaks = {}, buses = {};
+  var playing = false, cur = null, loopStart = 0, loopLen = 0, nextAt = 0;
+  var live = {}, lastQ = -1, wasIn = {};
+  var queued = {}, queuedGroup = null;
+  function G(id) { for (var i = 0; i < cfg.groups.length; i++) { if (cfg.groups[i].id === id) { return cfg.groups[i]; } } return null; }
+  function byId(id) { for (var i = 0; i < cfg.tracks.length; i++) { if (cfg.tracks[i].id === id) { return cfg.tracks[i]; } } return null; }
+  function tracksOf(gid) { return cfg.tracks.filter(function (t) { return t.group === gid; }); }
+  function move() { return state.move; }
+  function intensity() { return +$("intensity").value; }
+
+  function makeIR(sec) {
+    var len = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (var ch = 0; ch < 2; ch++) { var d = b.getChannelData(ch); for (var i = 0; i < len; i++) { d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); } }
+    return b;
+  }
+  function ensureCtx() {
+    if (ctx) { return; }
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    masterG = ctx.createGain(); masterG.gain.value = +$("master").value / 100;
+    var comp = ctx.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 3;
+    analyser = ctx.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = 0.8;
+    masterG.connect(comp); comp.connect(analyser); analyser.connect(ctx.destination);
+    reverb = ctx.createConvolver(); reverb.buffer = makeIR(3.2); reverb.connect(masterG);
+    delay = ctx.createDelay(2); delay.delayTime.value = 0.36; delayFb = ctx.createGain(); delayFb.gain.value = 0.42;
+    delay.connect(delayFb); delayFb.connect(delay); delay.connect(masterG);
+  }
+  function bus(t) {
+    if (buses[t.id]) { return buses[t.id]; }
+    var b = { input: ctx.createGain(), filter: ctx.createBiquadFilter(), dry: ctx.createGain(), rev: ctx.createGain(), del: ctx.createGain(), wet: {} };
+    b.filter.type = "lowpass"; b.filter.frequency.value = 20000; b.filter.Q.value = 0.7;
+    b.input.connect(b.filter); b.filter.connect(b.dry); b.dry.connect(masterG);
+    b.filter.connect(b.rev); b.rev.connect(reverb); b.filter.connect(b.del); b.del.connect(delay);
+    b.rev.gain.value = 0; b.del.gain.value = 0;
+    buses[t.id] = b; return b;
+  }
+  function decode(ab, c) { return new Promise(function (res, rej) { c.decodeAudioData(ab, res, rej); }); }
+  function load(t) {
+    if (bufs[t.id]) { return Promise.resolve(bufs[t.id]); }
+    if (loading[t.id]) { return loading[t.id]; }
+    var p = fetchBytes(t).then(function (ab) {
+      if (!ab) { throw new Error(sourceOf(t) === "Missing" ? "no source: connect its folder or add a Dropbox link" : "empty file"); }
+      return decode(ab, ctx || new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 1, 44100));
+    }).then(function (b) {
+      bufs[t.id] = b; delete loading[t.id];
+      if (!peaks[t.id]) { peaks[t.id] = peaksOf(b); drawWave(t); }
+      return b;
+    }).catch(function (e) { delete loading[t.id]; logLine("Couldn't load <b>" + esc(t.name) + "</b>: " + esc(e && e.message || e) + "."); return null; });
+    loading[t.id] = p; return p;
+  }
+  function peaksOf(b) {
+    var n = 480, d = b.getChannelData(0), step = Math.max(1, Math.floor(d.length / n)), out = [];
+    for (var i = 0; i < n; i++) { var m = 0; for (var j = i * step; j < Math.min(d.length, (i + 1) * step); j += 4) { var v = Math.abs(d[j]); if (v > m) { m = v; } } out.push(m); }
+    var top = Math.max.apply(null, out) || 1; return out.map(function (v) { return v / top; });
+  }
+  /* Waveforms for every track, decoded small (8 kHz) so it stays light. */
+  var warmQueue = null;
+  function warmAll() {
+    if (warmQueue) { return; }
+    warmQueue = cfg.tracks.slice();
+    var mine = warmQueue;
+    (function next() {
+      if (warmQueue !== mine) { return; }
+      var t = mine.shift(); if (!t) { warmQueue = null; return; }
+      if (peaks[t.id] || sourceOf(t) === "Missing") { return next(); }
+      fetchBytes(t).then(function (ab) {
+        if (!ab) { return; }
+        return decode(ab, new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 8000)).then(function (b) { peaks[t.id] = peaksOf(b); t._dur = b.duration; drawWave(t); });
+      }).catch(function () {}).then(function () { setTimeout(next, 15); });
+    })();
+  }
+  function groupLen(g) { var len = 0; tracksOf(g.id).forEach(function (t) { if (bufs[t.id]) { len = Math.max(len, bufs[t.id].duration); } }); return len; }
+  function eligibleTrack(t) { var m = move(), I = intensity(); return m >= t.minMove && m <= t.maxMove && I >= t.minInt && I <= t.maxInt; }
+  function eligibleGroup(g) { var m = move(), I = intensity(); return !g.free && m >= g.minMove && m <= g.maxMove && I >= g.minInt && I <= g.maxInt && tracksOf(g.id).length > 0; }
+  function pickGroup() {
+    if (queuedGroup) { var qg = queuedGroup; queuedGroup = null; return qg; }
+    var ok = cfg.groups.filter(eligibleGroup);
+    if (cur && ok.indexOf(cur) >= 0) {
+      var w = +$("wander").value;
+      if (!(ok.length > 1 && Math.random() * 100 < w)) { return cur; }
+      ok = ok.filter(function (g) { return g !== cur; });
+    }
+    if (!ok.length) { return cur || cfg.groups.filter(function (g) { return !g.free && tracksOf(g.id).length; })[0] || null; }
+    var tot = ok.reduce(function (s, g) { return s + Math.max(0.01, +g.weight || 1); }, 0), r = Math.random() * tot;
+    for (var i = 0; i < ok.length; i++) { r -= Math.max(0.01, +ok[i].weight || 1); if (r <= 0) { return ok[i]; } }
+    return ok[0];
+  }
+  function startTrack(t, at, offset, fadeIn) {
+    var b = bufs[t.id]; if (!b) { return; }
+    var bu = bus(t), src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = b; src.connect(g); g.connect(bu.input);
+    var v = Math.max(0, +t.vol);
+    if (fadeIn) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + fadeIn); } else { g.gain.setValueAtTime(v, at); }
+    src.start(at, offset || 0);
+    var rec = { src: src, g: g, start: at - (offset || 0) };
+    src.onended = function () { if (live[t.id] === rec) { delete live[t.id]; paintState(); } };
+    live[t.id] = rec;
+  }
+  function stopTrack(id, at, fade) {
+    var rec = live[id]; if (!rec) { return; }
+    try { rec.g.gain.cancelScheduledValues(at); rec.g.gain.setValueAtTime(rec.g.gain.value, at); rec.g.gain.linearRampToValueAtTime(0, at + fade); rec.src.stop(at + fade + 0.05); } catch (e) {}
+    delete live[id];
+  }
+  /* Effects: each loop, every effect that's on rolls its chance. A hit picks a
+     wet amount up to its max and glides there over its fade-in time. */
+  function rollFx(t, at) {
+    var bu = bus(t), out = [];
+    Object.keys(FX_KINDS).forEach(function (k) {
+      var f = t.fx && t.fx[k]; if (!f) { return; }
+      var target = 0;
+      if (f.on && Math.random() * 100 < f.chance) { target = (f.max / 100) * (0.5 + Math.random() * 0.5); out.push(FX_KINDS[k] + " " + Math.round(target * 100) + "%"); }
+      var ramp = Math.max(0.05, +f.ramp);
+      if (k === "reverb") { glide(bu.rev.gain, target * 1.4, at, ramp); }
+      if (k === "delay") { glide(bu.del.gain, target * 0.9, at, ramp); }
+      if (k === "filter") { glide(bu.filter.frequency, 20000 * Math.pow(0.02, target), at, ramp); }
+      bu.wet[k] = { from: bu.wet[k] ? bu.wet[k].to : 0, to: target, at: at, ramp: ramp };
+    });
+    glide(bu.dry.gain, out.length ? 0.85 : 1, at, 2);
+    return out;
+  }
+  function glide(p, v, at, sec) { try { p.cancelScheduledValues(at); p.setValueAtTime(p.value, at); p.linearRampToValueAtTime(v, at + sec); } catch (e) {} }
+
+  /* The loop line: pick the group, then roll every track. */
+  function planLoop(at) {
+    var g = pickGroup();
+    if (!g) { logLine("No group has sounds yet. Add some to start."); nextAt = at + 2; return; }
+    var need = tracksOf(g.id).concat(tracksOf("free"));
+    var unloaded = need.filter(function (t) { return !bufs[t.id] && sourceOf(t) !== "Missing"; });
+    if (unloaded.length) {
+      Promise.all(unloaded.map(load));
+      if (!cur || tracksOf(cur.id).some(function (t) { return !bufs[t.id] && sourceOf(t) !== "Missing"; })) { nextAt = at + 0.5; return; }
+      g = cur;
+    }
+    var switched = g !== cur;
+    if (switched) {
+      Object.keys(live).forEach(function (id) { var t = byId(id); if (!t || t.group !== "free") { stopTrack(id, at, 0.03); } });
+      var old = cur; if (old) { setTimeout(function () { tracksOf(old.id).forEach(function (t) { if (!live[t.id] && cur !== old) { delete bufs[t.id]; } }); }, Math.max(0, at - ctx.currentTime + 2) * 1000); }
+    }
+    cur = g; loopLen = groupLen(g) || 30; loopStart = at; nextAt = at + loopLen; lastQ = 0;
+    var on = [], off = [];
+    tracksOf(g.id).forEach(function (t) {
+      var roll = Math.round(Math.random() * 100), forced = !!queued[t.id], hit = forced || (eligibleTrack(t) && roll < t.chance);
+      wasIn[t.id] = eligibleTrack(t); delete queued[t.id];
+      if (live[t.id]) { stopTrack(t.id, at, 0.02); }
+      if (hit && bufs[t.id]) { startTrack(t, at, 0, 0); var fx = rollFx(t, at); on.push(esc(t.name) + (forced ? " (queued)" : t.chance < 100 ? " (" + roll + "&lt;" + t.chance + ")" : "") + (fx.length ? " +" + fx.join(", ") : "")); }
+      else if (eligibleTrack(t)) { off.push(esc(t.name) + " (" + roll + "&ge;" + t.chance + ")"); }
+    });
+    tracksOf("free").forEach(function (t) {
+      var roll = Math.round(Math.random() * 100), fq = !!queued[t.id]; delete queued[t.id];
+      if ((fq || (eligibleTrack(t) && roll < t.chance)) && !live[t.id] && bufs[t.id]) { startTrack(t, at, 0, 0); rollFx(t, at); on.push("&#9733; " + esc(t.name) + (fq ? " (queued)" : "")); }
+    });
+    logLine((switched ? "Switched to " : "Loop: ") + "<b>" + esc(g.name) + "</b>, move " + move() + ", intensity " + intensity() +
+      (on.length ? "<br>In: " + on.join(", ") : "") + (off.length ? "<br>Sat out: " + off.join(", ") : ""));
+    paintAll();
+  }
+  /* Between loop lines: at each entry point, tracks that just became allowed
+     roll and come in on the beat; tracks no longer allowed fade out. */
+  function quantPoint(at) {
+    var g = cur; if (!g) { return; }
+    tracksOf(g.id).concat(tracksOf("free")).forEach(function (t) {
+      if (!queued[t.id] || !bufs[t.id]) { return; }
+      delete queued[t.id];
+      if (live[t.id]) { return; }
+      var off = t.group === "free" ? 0 : (at - loopStart) % bufs[t.id].duration;
+      startTrack(t, at, off, 0.05); rollFx(t, at); wasIn[t.id] = true;
+      logLine("<b>" + esc(t.name) + "</b> comes in (queued).");
+    });
+    tracksOf(g.id).forEach(function (t) {
+      var ok = eligibleTrack(t);
+      if (ok && !wasIn[t.id] && !live[t.id] && bufs[t.id]) {
+        var roll = Math.round(Math.random() * 100);
+        if (roll < t.chance) { startTrack(t, at, (at - loopStart) % bufs[t.id].duration, 0.08); rollFx(t, at); logLine("<b>" + esc(t.name) + "</b> comes in on the beat (move " + move() + ")."); }
+      }
+      if (!ok && live[t.id]) { stopTrack(t.id, at, 1.5); logLine("<b>" + esc(t.name) + "</b> fades out."); }
+      wasIn[t.id] = ok;
+    });
+    paintAll();
+  }
+  function qLenOf(g) { var barLen = loopLen / Math.max(1, +g.bars || 1); return { bar: barLen, q: barLen * Math.max(1, +g.quant || 1) }; }
+  function sched() {
+    if (!playing || !ctx) { return; }
+    var now = ctx.currentTime;
+    if (state.auto && Date.now() >= state.autoAt) { setMove(state.move + 1); state.autoAt = Date.now() + state.autoSec * 1000; }
+    if (now >= nextAt - 6) { cfg.groups.filter(eligibleGroup).forEach(function (g) { tracksOf(g.id).forEach(function (t) { if (!bufs[t.id] && sourceOf(t) !== "Missing") { load(t); } }); }); }
+    if (now >= nextAt - 1.5) { planLoop(Math.max(nextAt, now + 0.1)); }
+    if (cur && loopLen) {
+      var L = qLenOf(cur), qi = Math.floor((now + 0.3 - loopStart) / L.q);
+      if (qi > lastQ && loopStart + qi * L.q < nextAt - 0.2) { lastQ = qi; quantPoint(loopStart + qi * L.q); }
+    }
+  }
+  setInterval(sched, 100);
+
+  var unlock = null;
+  function iosUnlock() {
+    try {
+      if (!unlock) {
+        var n = 800, buf = new Uint8Array(44 + n), dv = new DataView(buf.buffer);
+        [82, 73, 70, 70].forEach(function (c, i) { buf[i] = c; }); dv.setUint32(4, 36 + n, true);
+        [87, 65, 86, 69, 102, 109, 116, 32].forEach(function (c, i) { buf[8 + i] = c; });
+        dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 8000, true); dv.setUint32(28, 8000, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true);
+        [100, 97, 116, 97].forEach(function (c, i) { buf[36 + i] = c; }); dv.setUint32(40, n, true);
+        for (var i = 0; i < n; i++) { buf[44 + i] = 128; }
+        unlock = document.createElement("audio"); unlock.src = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+        unlock.loop = true; unlock.setAttribute("playsinline", ""); unlock.volume = 0.01;
+      }
+      var pr = unlock.play(); if (pr && pr.catch) { pr.catch(function () {}); }
+    } catch (e) {}
+  }
+  function play() {
+    if (folder.needsPermission) { reconnectFolder(); }
+    iosUnlock(); ensureCtx(); if (ctx.state === "suspended") { ctx.resume(); }
+    var first = queuedGroup || pickGroup();
+    if (!first) { toast("Add sounds to a group first"); return; }
+    playing = true; cur = null; nextAt = ctx.currentTime + 60; state.autoAt = Date.now() + state.autoSec * 1000;
+    setPlayUI(true);
+    var list = tracksOf(first.id).concat(tracksOf("free")).filter(function (t) { return sourceOf(t) !== "Missing"; }), done = 0;
+    setStatus("Loading " + first.name + " 0/" + list.length);
+    Promise.all(list.map(function (t) { return load(t).then(function (b) { done++; setStatus("Loading " + first.name + " " + done + "/" + list.length); return b; }); })).then(function (res) {
+      if (!playing) { return; }
+      var bad = res.filter(function (b) { return !b; }).length;
+      if (!queuedGroup) { queuedGroup = first; }
+      nextAt = ctx.currentTime + 0.2;
+      setStatus((bad ? bad + " sound" + (bad > 1 ? "s" : "") + " didn't load. " : "") + (ctx.state !== "running" ? "Audio is blocked: tap stop, then play." : "Playing"));
+    });
+    requestAnimationFrame(tick);
+  }
+  function stop() {
+    playing = false;
+    if (ctx) { Object.keys(live).forEach(function (id) { stopTrack(id, ctx.currentTime, 0.4); }); }
+    cur = null; queued = {}; queuedGroup = null; setPlayUI(false); setStatus("Stopped"); paintAll();
+  }
+  function queueTrack(t) {
+    if (queued[t.id]) { delete queued[t.id]; logLine("Unqueued <b>" + esc(t.name) + "</b>."); paintAll(); return; }
+    queued[t.id] = true;
+    if (t.group !== "free" && (!cur || t.group !== cur.id)) { queuedGroup = G(t.group); if (ctx) { tracksOf(t.group).forEach(function (x) { if (!bufs[x.id] && sourceOf(x) !== "Missing") { load(x); } }); } }
+    else if (ctx && !bufs[t.id]) { load(t); }
+    logLine("Queued <b>" + esc(t.name) + "</b>" + (queuedGroup && t.group === queuedGroup.id ? ", switching to " + esc(queuedGroup.name) + " at the loop line" : "") + ".");
+    paintAll();
+  }
+  function queueGroup(g) {
+    if (queuedGroup === g) { queuedGroup = null; logLine("Unqueued <b>" + esc(g.name) + "</b>."); paintAll(); return; }
+    queuedGroup = g; if (ctx) { tracksOf(g.id).forEach(function (x) { if (!bufs[x.id] && sourceOf(x) !== "Missing") { load(x); } }); }
+    logLine("Queued <b>" + esc(g.name) + "</b> for the next loop line."); paintAll();
+  }
+  function untilNext(t) {
+    if (!playing || !cur || !ctx) { return null; }
+    var now = ctx.currentTime;
+    if (t && (t.group === cur.id || t.group === "free")) {
+      var L = qLenOf(cur), nq = loopStart + (Math.floor((now - loopStart) / L.q) + 1) * L.q;
+      return Math.max(0, Math.min(nq, nextAt) - now);
+    }
+    return Math.max(0, nextAt - now);
+  }
+
+  /* ---------- Console ---------- */
+  var sel = { kind: "group", id: (cfg.groups[0] || {}).id };
+  function setMove(n) { state.move = Math.max(0, Math.min(999, n)); $("move").textContent = state.move < 10 ? "0" + state.move : String(state.move); }
+  setMove(0);
+  $("moveUp").onclick = function () { setMove(state.move + 1); state.autoAt = Date.now() + state.autoSec * 1000; paintAll(); };
+  $("moveDn").onclick = function () { setMove(state.move - 1); paintAll(); };
+  $("autoAdv").onchange = function () { state.auto = this.checked; state.autoAt = Date.now() + state.autoSec * 1000; };
+  $("autoSec").onchange = function () { state.autoSec = Math.max(3, Math.min(120, +this.value || 20)); this.value = state.autoSec; };
+  function intWord(v) { return v < 30 ? "Calm" : v < 55 ? "Tense" : v < 80 ? "Intense" : "All-out"; }
+  function paintGauge() {
+    var v = intensity();
+    $("gaugeVal").setAttribute("stroke-dasharray", v + " 100");
+    var a = Math.PI * (1 - v / 100), c = Math.cos(a), sn = Math.sin(a);
+    $("needle").setAttribute("x1", (85 + c * 52).toFixed(1)); $("needle").setAttribute("y1", (85 - sn * 52).toFixed(1));
+    $("needle").setAttribute("x2", (85 + c * 80).toFixed(1)); $("needle").setAttribute("y2", (85 - sn * 80).toFixed(1));
+    $("intNum").textContent = v; $("intWord").textContent = intWord(v);
+  }
+  $("intensity").oninput = function () { paintGauge(); paintAll(); };
+  paintGauge();
+  $("master").oninput = function () { if (masterG) { masterG.gain.setTargetAtTime(this.value / 100, ctx.currentTime, 0.05); } };
+  $("wander").oninput = function () { $("wanderOut").textContent = this.value + "%"; };
+  $("play").onclick = function () { if (playing) { stop(); } else { play(); } };
+  function setPlayUI(on) {
+    $("play").setAttribute("aria-label", on ? "Stop" : "Play");
+    $("playIco").innerHTML = on ? '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>' : '<path d="M7 4.5v15l13-7.5z" fill="currentColor"/>';
+  }
+  function setStatus(s) { $("status").textContent = s; }
+  var logCount = 0;
+  function logLine(h) {
+    var d = document.createElement("div"), t = new Date();
+    d.innerHTML = '<span class="mono">' + t.toTimeString().slice(0, 8) + "</span>  " + h;
+    $("log").prepend(d); while ($("log").children.length > 120) { $("log").lastChild.remove(); }
+    $("logLast").innerHTML = h.split("<br>")[0]; logCount++;
+  }
+  $("logBtn").onclick = function () { var o = $("logBox").classList.toggle("open"); $("logTog").textContent = o ? "Hide" : "Show"; };
+
+  /* Spectrum + per-frame updates */
+  var spec = $("spectrum"), sctx = spec.getContext("2d"), freq = null;
+  function drawSpectrum() {
+    var w = spec.clientWidth, h = spec.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (spec.width !== Math.round(w * dpr)) { spec.width = Math.round(w * dpr); spec.height = Math.round(h * dpr); }
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0); sctx.clearRect(0, 0, w, h);
+    var n = Math.floor(w / 5);
+    if (!freq && analyser) { freq = new Uint8Array(analyser.frequencyBinCount); }
+    if (analyser && playing) { analyser.getByteFrequencyData(freq); }
+    var grad = sctx.createLinearGradient(0, 0, w, 0); grad.addColorStop(0, "#3ee7ff"); grad.addColorStop(0.6, "#a78bfa"); grad.addColorStop(1, "#ff4d6d");
+    sctx.fillStyle = grad;
+    for (var i = 0; i < n; i++) {
+      var v = 0;
+      if (freq && playing) { var lo = Math.floor(Math.pow(i / n, 2) * freq.length * 0.7), hi = Math.max(lo + 1, Math.floor(Math.pow((i + 1) / n, 2) * freq.length * 0.7)); for (var j = lo; j < hi; j++) { v = Math.max(v, freq[j]); } v /= 255; }
+      var bh = Math.max(1, Math.pow(v, 1.6) * h);
+      sctx.globalAlpha = 0.18 + v * 0.55; sctx.fillRect(i * 5, h - bh, 2, bh);
+    }
+    sctx.globalAlpha = 1;
+  }
+  function fmt(s) { return s == null ? "" : s < 10 ? s.toFixed(1) + "s" : Math.round(s) + "s"; }
+  function tick() {
+    drawSpectrum();
+    if (playing && ctx && cur && loopLen) {
+      var now = ctx.currentTime, L = qLenOf(cur), p = Math.min(1, Math.max(0, (now - loopStart) / loopLen));
+      $("loopFill").style.width = (p * 100) + "%";
+      $("ringProg").setAttribute("stroke-dasharray", (p * 100).toFixed(2) + " 100");
+      $("nowMeta").textContent = "Bar " + Math.min(+cur.bars, Math.floor((now - loopStart) / L.bar) + 1) + " of " + cur.bars + (cur.sig ? "  " + cur.sig : "") + (cur.bpm ? "  " + cur.bpm + " bpm" : "");
+      paintUpcoming(now); drawPlayheads(now); paintMeters(now);
+    }
+    if (playing) { requestAnimationFrame(tick); } else { drawSpectrum(); }
+  }
+  function paintUpcoming(now) {
+    var h = [];
+    if (queuedGroup) { h.push('<span class="up q">' + esc(queuedGroup.name) + ' <span class="t">' + fmt(untilNext(null)) + "</span></span>"); }
+    Object.keys(queued).forEach(function (id) { var t = byId(id); if (t) { h.push('<span class="up q">' + esc(t.name) + ' <span class="t">' + fmt(untilNext(t)) + "</span></span>"); } });
+    h.push('<span class="up">Loop line <span class="t">' + fmt(Math.max(0, nextAt - now)) + "</span></span>");
+    if (state.auto) { h.push('<span class="up">Move ' + (state.move + 1) + ' <span class="t">' + fmt(Math.max(0, (state.autoAt - Date.now()) / 1000)) + "</span></span>"); }
+    var s = h.join(""); if ($("upcoming")._s !== s) { $("upcoming").innerHTML = s; $("upcoming")._s = s; }
+  }
+
+  /* ---------- Waveforms ---------- */
+  var waveCache = {};
+  function tcolor(t) { var g = G(t.group); return t.color || (g && g.color) || "#3ee7ff"; }
+  function laneCanvas(id) { return document.querySelector('.lane[data-t="' + id + '"] canvas.scope'); }
+  function buildWave(t, cv) {
+    var w = cv.clientWidth || 600, h = cv.clientHeight || 58, dpr = Math.min(2, window.devicePixelRatio || 1);
+    var W = Math.round(w * dpr), H = Math.round(h * dpr), pk = peaks[t.id], col = tcolor(t);
+    function make(alpha, glow) {
+      var c = document.createElement("canvas"); c.width = W; c.height = H; var x = c.getContext("2d");
+      if (!pk) { x.strokeStyle = "rgba(122,141,179,0.25)"; x.setLineDash([2 * dpr, 4 * dpr]); x.beginPath(); x.moveTo(0, H / 2); x.lineTo(W, H / 2); x.stroke(); return c; }
+      var mid = H / 2, amp = H * 0.46;
+      x.beginPath(); x.moveTo(0, mid);
+      for (var i = 0; i < pk.length; i++) { x.lineTo(i / (pk.length - 1) * W, mid - pk[i] * amp); }
+      for (i = pk.length - 1; i >= 0; i--) { x.lineTo(i / (pk.length - 1) * W, mid + pk[i] * amp); }
+      x.closePath(); x.globalAlpha = alpha * 0.22; x.fillStyle = col; x.fill();
+      x.globalAlpha = alpha; x.lineWidth = 1.2 * dpr; x.strokeStyle = col;
+      if (glow) { x.shadowColor = col; x.shadowBlur = 8 * dpr; }
+      x.beginPath(); for (i = 0; i < pk.length; i++) { var X = i / (pk.length - 1) * W; if (i) { x.lineTo(X, mid - pk[i] * amp); } else { x.moveTo(X, mid - pk[i] * amp); } } x.stroke();
+      x.beginPath(); for (i = 0; i < pk.length; i++) { X = i / (pk.length - 1) * W; if (i) { x.lineTo(X, mid + pk[i] * amp); } else { x.moveTo(X, mid + pk[i] * amp); } } x.stroke();
+      return c;
+    }
+    return { W: W, H: H, dim: make(0.45, false), lit: make(1, true), dpr: dpr };
+  }
+  function drawWave(t, p) {
+    var cv = laneCanvas(t.id); if (!cv) { return; }
+    var wc = waveCache[t.id];
+    if (!wc || wc.W !== Math.round((cv.clientWidth || 600) * Math.min(2, window.devicePixelRatio || 1)) || wc.hasPk !== !!peaks[t.id] || wc.col !== tcolor(t)) { wc = waveCache[t.id] = buildWave(t, cv); wc.hasPk = !!peaks[t.id]; wc.col = tcolor(t); }
+    if (cv.width !== wc.W) { cv.width = wc.W; cv.height = wc.H; }
+    var c = cv.getContext("2d"); c.clearRect(0, 0, wc.W, wc.H);
+    if (p == null) { c.drawImage(live[t.id] ? wc.lit : wc.dim, 0, 0); return; }
+    var x = p * wc.W;
+    c.drawImage(wc.dim, 0, 0);
+    c.save(); c.beginPath(); c.rect(0, 0, x, wc.H); c.clip(); c.drawImage(wc.lit, 0, 0); c.restore();
+    c.fillStyle = "#e4efff"; c.shadowColor = "#3ee7ff"; c.shadowBlur = 10 * wc.dpr; c.fillRect(x - wc.dpr, 0, 2 * wc.dpr, wc.H); c.shadowBlur = 0;
+  }
+  function drawPlayheads(now) {
+    Object.keys(live).forEach(function (id) { var b = bufs[id], t = byId(id); if (!b || !t) { return; } drawWave(t, (((now - live[id].start) % b.duration) + b.duration) % b.duration / b.duration); });
+  }
+  function paintMeters(now) {
+    if (!$("insp").classList.contains("open") || sel.kind !== "track") { return; }
+    var bu = buses[sel.id]; if (!bu) { return; }
+    Object.keys(FX_KINDS).forEach(function (k) {
+      var m = document.querySelector('[data-m="' + k + '"] i'), w = bu.wet[k]; if (!m || !w) { return; }
+      var p = w.ramp ? Math.min(1, Math.max(0, (now - w.at) / w.ramp)) : 1;
+      m.style.width = Math.round(((w.from || 0) + ((w.to || 0) - (w.from || 0)) * p) * 100) + "%";
+    });
+  }
+
+  /* ---------- Sidebar + lanes ---------- */
+  function groupSub(g) {
+    var n = tracksOf(g.id).length;
+    return n + (n === 1 ? " sound" : " sounds") + (g.free ? "" : (g.sig ? "  " + g.sig : "") + (g.bpm ? "  " + g.bpm + " bpm" : ""));
+  }
+  function renderSide() {
+    var h = '<div class="h"><span>Groups</span></div>';
+    cfg.groups.forEach(function (g) {
+      h += '<button class="gbtn' + (sel.group === g.id ? " sel" : "") + (cur === g ? " live" : "") + '" data-g="' + g.id + '" style="--gc:' + esc(g.color) + '">' +
+        '<span class="bar"></span><span><div class="t">' + esc(g.name) + '</div><div class="s">' + esc(groupSub(g)) + "</div></span>" +
+        (queuedGroup === g ? '<span class="qd">Queued</span>' : "<span></span>") + "</button>";
+    });
+    h += '<button class="addg" id="addGroup">Add group</button>';
+    $("side").innerHTML = h;
+    $("side").querySelectorAll(".gbtn").forEach(function (b) { b.onclick = function () { sel.group = b.dataset.g; renderSide(); renderMain(); }; });
+    $("addGroup").onclick = function () {
+      var g = { id: uid(), name: "New group", color: ["#3ee7ff", "#a78bfa", "#ff4d6d", "#ffb547", "#5b8cff", "#ff7ae0"][cfg.groups.length % 6], sig: "4/4", bpm: "", bars: 16, quant: 4, minMove: 0, maxMove: 999, minInt: 0, maxInt: 100, weight: 1 };
+      var fi = cfg.groups.findIndex(function (x) { return x.free; }); cfg.groups.splice(fi < 0 ? cfg.groups.length : fi, 0, g);
+      sel.group = g.id; changed(); renderSide(); renderMain(); openGroup(g);
+    };
+  }
+  function rangeText(lo, hi, word) {
+    var a = +lo || 0, b = +hi; if (isNaN(b)) { b = 999; }
+    if (word === "Move") { return b >= 999 ? (a ? "Move " + a + "+" : "Any move") : "Move " + a + "–" + b; }
+    return a <= 0 && b >= 100 ? "" : "Intensity " + a + "–" + b;
+  }
+  function groupRules(g) {
+    if (g.free) { return "Plays over any group. Each sound rolls its chance at every loop line."; }
+    var p = [];
+    if (g.sig) { p.push(g.sig); } if (g.bpm) { p.push(g.bpm + " bpm"); }
+    p.push(g.bars + " bars a loop", "enters every " + g.quant + " bar" + (+g.quant === 1 ? "" : "s"));
+    var r = [rangeText(g.minMove, g.maxMove, "Move"), rangeText(g.minInt, g.maxInt, "Int")].filter(Boolean).join(", ");
+    return p.join("  /  ") + (r ? "  /  " + r : "");
+  }
+  function renderMain() {
+    var g = G(sel.group) || cfg.groups[0]; if (!g) { $("main").innerHTML = '<div class="empty">Add a group to start.</div>'; return; }
+    sel.group = g.id;
+    var list = tracksOf(g.id), h = '<div class="ghead" style="--gc:' + esc(g.color) + '"><div><h2>' + esc(g.name) + '</h2><div class="rules">' + esc(groupRules(g)) + '</div></div><div class="acts">' +
+      (g.free ? "" : '<button class="btn' + (queuedGroup === g ? " qon" : "") + '" id="qGroup">' + (queuedGroup === g ? "Queued" : "Queue group") + "</button>") +
+      '<button class="btn" id="addSounds">Add sounds</button><button class="btn" id="editGroup">Edit group</button></div></div>';
+    if (!list.length) { h += '<div class="empty">No sounds in this group yet. Use Add sounds, or drop audio files here.</div>'; }
+    list.forEach(function (t) {
+      var src = sourceOf(t), fx = Object.keys(FX_KINDS).filter(function (k) { return t.fx && t.fx[k] && t.fx[k].on; });
+      var rule = [rangeText(t.minMove, t.maxMove, "Move"), t.chance < 100 ? t.chance + "% chance" : "", rangeText(t.minInt, t.maxInt, "Int"), "vol " + Math.round(t.vol * 100)].filter(Boolean).join("  /  ");
+      h += '<div class="lane module' + (src === "Missing" ? " missing" : "") + '" data-t="' + t.id + '" style="--tc:' + esc(tcolor(t)) + '">' +
+        '<span class="edge"></span><div class="info"><div class="tn"><span class="led"></span>' + esc(t.name) + '</div><div class="rule">' + esc(rule) + '</div>' +
+        '<div class="tags"><span class="tag">' + esc(src) + "</span>" + (t.tags || []).map(function (x) { return '<span class="tag">' + esc(x) + "</span>"; }).join("") + "</div>" +
+        (fx.length ? '<div class="fxs">' + fx.map(function (k) { return "<span>" + FX_KINDS[k] + " " + t.fx[k].chance + "%</span>"; }).join("") + "</div>" : "") +
+        '</div><canvas class="scope"></canvas><button class="qbtn' + (queued[t.id] ? " on" : "") + '" data-q="' + t.id + '">' + (queued[t.id] ? "Queued" : "Queue") + "</button></div>";
+    });
+    $("main").innerHTML = h;
+    $("main").querySelectorAll(".lane").forEach(function (el) {
+      el.onclick = function (e) { if (e.target.closest(".qbtn")) { return; } openTrack(byId(el.dataset.t)); };
+      drawWave(byId(el.dataset.t));
+    });
+    $("main").querySelectorAll(".qbtn").forEach(function (b) { b.onclick = function () { queueTrack(byId(b.dataset.q)); }; });
+    if ($("qGroup")) { $("qGroup").onclick = function () { queueGroup(g); }; }
+    $("addSounds").onclick = function () { addSoundsSheet(g); };
+    $("editGroup").onclick = function () { openGroup(g); };
+    paintState();
+  }
+  function paintState() {
+    document.querySelectorAll(".lane").forEach(function (el) {
+      var on = !!live[el.dataset.t], was = el.classList.contains("playing");
+      el.classList.toggle("playing", on);
+      if (was !== on) { var t = byId(el.dataset.t); if (t) { drawWave(t); } }
+      var q = el.querySelector(".qbtn"); if (q) { var qq = !!queued[el.dataset.t]; q.classList.toggle("on", qq); q.textContent = qq ? "Queued" : "Queue"; }
+    });
+  }
+  function paintAll() {
+    $("nowGroup").textContent = cur ? cur.name : (playing ? "Loading" : "Ready");
+    $("now").style.setProperty("--gc", cur ? cur.color : "");
+    $("ringProg").style.stroke = cur ? cur.color : "";
+    if (!playing) { $("nowMeta").textContent = "Press play"; $("loopFill").style.width = "0"; $("ringProg").setAttribute("stroke-dasharray", "0 100"); $("upcoming").innerHTML = ""; $("upcoming")._s = ""; }
+    var ll = $("loopLine"); ll.querySelectorAll("b").forEach(function (x) { x.remove(); });
+    if (cur && +cur.bars && +cur.quant) { for (var i = +cur.quant; i < +cur.bars; i += +cur.quant) { var d = document.createElement("b"); d.style.left = (i / cur.bars * 100) + "%"; ll.appendChild(d); } }
+    renderSide(); paintState();
+    var qg = $("qGroup"); if (qg) { var g = G(sel.group); qg.classList.toggle("qon", queuedGroup === g); qg.textContent = queuedGroup === g ? "Queued" : "Queue group"; }
+  }
+
+  /* ---------- Inspector ---------- */
+  function openInsp(html) { $("insp").innerHTML = html; $("insp").classList.add("open"); $("scrim").hidden = false; }
+  function closeInsp() { $("insp").classList.remove("open"); $("scrim").hidden = true; sel.kind = ""; document.querySelectorAll(".lane.sel").forEach(function (x) { x.classList.remove("sel"); }); }
+  $("scrim").onclick = function () { closeInsp(); closeSheet(); };
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { closeInsp(); closeSheet(); }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveProject(); }
+    if (e.code === "Space" && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); $("play").click(); }
+  });
+  function num(id, v, step, min, max) { return '<input type="number" id="' + id + '" value="' + esc(v) + '"' + (step ? ' step="' + step + '"' : "") + (min != null ? ' min="' + min + '"' : "") + (max != null ? ' max="' + max + '"' : "") + ">"; }
+  function slider(id, v, min, max, unit) { return '<div class="slider"><input type="range" id="' + id + '" min="' + min + '" max="' + max + '" value="' + v + '"><output id="' + id + 'Out">' + v + (unit || "") + "</output></div>"; }
+  function confirmTap(btn, label, fn) {
+    btn.onclick = function () {
+      if (btn.dataset.armed) { fn(); return; }
+      btn.dataset.armed = "1"; var old = btn.textContent; btn.textContent = label;
+      setTimeout(function () { delete btn.dataset.armed; btn.textContent = old; }, 2500);
+    };
+  }
+  function bindNum(id, obj, key, after, isInt) {
+    var el = $(id); if (!el) { return; }
+    el.addEventListener("input", function () { var v = el.type === "number" ? (isInt ? parseInt(el.value, 10) : parseFloat(el.value)) : el.value; if (el.type === "number" && isNaN(v)) { return; } obj[key] = v; changed(); if (after) { after(); } });
+  }
+  function openGroup(g) {
+    sel.kind = "group"; sel.id = g.id;
+    var h = '<div class="top"><h3>' + esc(g.name) + '</h3><button class="btn" id="ix">Close</button></div>' +
+      '<div class="fld"><span>Name</span><input type="text" id="gName" value="' + esc(g.name) + '"></div>' +
+      '<div class="fld"><span>Color</span><input type="color" id="gCol" value="' + esc(g.color) + '"></div>';
+    if (!g.free) {
+      h += "<h4>Timing</h4>" +
+        '<div class="fld"><span>Time signature</span><input type="text" id="gSig" value="' + esc(g.sig || "") + '" placeholder="4/4"></div>' +
+        '<div class="fld"><span>BPM</span><input type="text" id="gBpm" value="' + esc(g.bpm || "") + '" placeholder="Optional label"></div>' +
+        '<div class="fld"><span>Bars per loop</span>' + num("gBars", g.bars, 1, 1) + "</div>" +
+        '<div class="fld"><span>Sounds enter every</span><div class="pair">' + num("gQuant", g.quant, 1, 1) + " bars</div></div>" +
+        "<h4>When this group plays</h4>" +
+        '<div class="fld"><span>Moves</span><div class="pair">' + num("gMin", g.minMove, 1, 0) + " to " + num("gMax", g.maxMove, 1, 0) + "</div></div>" +
+        '<div class="fld"><span>Intensity</span><div class="pair">' + num("gIMin", g.minInt, 1, 0, 100) + " to " + num("gIMax", g.maxInt, 1, 0, 100) + "</div></div>" +
+        '<div class="fld"><span>Weight</span>' + num("gW", g.weight, 0.1, 0) + "</div>" +
+        '<p class="note">When more than one group is allowed, weight decides how often each gets picked. Use 999 as the top move for "and up".</p>';
+    }
+    h += '<h4>Actions</h4><div class="row">' + (g.free ? "" : '<button class="btn" id="gDup">Duplicate group</button><button class="btn danger" id="gDel">Delete group</button>') + "</div>";
+    openInsp(h);
+    $("ix").onclick = closeInsp;
+    var redraw = function () { renderSide(); var hd = document.querySelector(".ghead"); if (hd) { hd.querySelector("h2").textContent = g.name; hd.querySelector(".rules").textContent = groupRules(g); hd.style.setProperty("--gc", g.color); } $("insp").querySelector("h3").textContent = g.name; };
+    bindNum("gName", g, "name", redraw);
+    $("gCol").addEventListener("input", function () { g.color = this.value; changed(); waveCache = {}; renderSide(); renderMain(); });
+    if (!g.free) {
+      bindNum("gSig", g, "sig", redraw); bindNum("gBpm", g, "bpm", redraw);
+      bindNum("gBars", g, "bars", redraw, true); bindNum("gQuant", g, "quant", redraw, true);
+      bindNum("gMin", g, "minMove", redraw, true); bindNum("gMax", g, "maxMove", redraw, true);
+      bindNum("gIMin", g, "minInt", redraw, true); bindNum("gIMax", g, "maxInt", redraw, true);
+      bindNum("gW", g, "weight", redraw);
+      $("gDup").onclick = function () {
+        var ng = clone(g); ng.id = uid(); ng.name = g.name + " copy"; cfg.groups.splice(cfg.groups.indexOf(g) + 1, 0, ng);
+        tracksOf(g.id).forEach(function (t) { var nt = clone(t); nt.id = uid(); nt.group = ng.id; cfg.tracks.push(nt); });
+        sel.group = ng.id; changed(); closeInsp(); renderSide(); renderMain(); warmAll();
+      };
+      confirmTap($("gDel"), "Tap again to delete it and its sounds", function () {
+        if (cur === g) { stop(); }
+        cfg.tracks = cfg.tracks.filter(function (t) { return t.group !== g.id; });
+        cfg.groups.splice(cfg.groups.indexOf(g), 1); sel.group = (cfg.groups[0] || {}).id; changed(); closeInsp(); renderSide(); renderMain();
+      });
+    }
+  }
+  function openTrack(t) {
+    if (!t) { return; }
+    sel.kind = "track"; sel.id = t.id;
+    document.querySelectorAll(".lane").forEach(function (x) { x.classList.toggle("sel", x.dataset.t === t.id); });
+    var src = sourceOf(t), groups = cfg.groups.map(function (g) { return '<option value="' + g.id + '"' + (g.id === t.group ? " selected" : "") + ">" + esc(g.name) + "</option>"; }).join("");
+    var h = '<div class="top"><h3>' + esc(t.name) + '</h3><button class="btn" id="ix">Close</button></div>' +
+      '<div class="row"><button class="btn' + (queued[t.id] ? " qon" : "") + '" id="tQ">' + (queued[t.id] ? "Queued" : "Queue next") + '</button><button class="btn" id="tSolo">Preview</button></div>' +
+      '<div class="fld"><span>Name</span><input type="text" id="tName" value="' + esc(t.name) + '"></div>' +
+      '<div class="fld"><span>Group</span><select id="tGroup">' + groups + "</select></div>" +
+      '<div class="fld"><span>Color</span><div class="row"><input type="color" id="tCol" value="' + esc(tcolor(t)) + '"><button class="btn" id="tColReset">Use group color</button></div></div>' +
+      "<h4>Sound</h4>" +
+      '<div class="fld"><span>File name</span><input type="text" id="tFile" value="' + esc(t.file) + '" spellcheck="false"></div>' +
+      '<div class="fld"><span>Dropbox link</span><input type="text" id="tUrl" value="' + esc(t.url || "") + '" placeholder="Optional" spellcheck="false"></div>' +
+      '<p class="note">Playing from: <b>' + esc(src) + "</b>. The connected folder wins, then files kept in this browser, then the Dropbox link.</p>" +
+      "<h4>Mix</h4>" +
+      '<div class="fld"><span>Volume</span>' + slider("tVol", Math.round(t.vol * 100), 0, 150, "") + "</div>" +
+      '<div class="fld"><span>Chance each loop</span>' + slider("tCh", t.chance, 0, 100, "%") + "</div>" +
+      "<h4>When it can play</h4>" +
+      '<div class="fld"><span>Moves</span><div class="pair">' + num("tMin", t.minMove, 1, 0) + " to " + num("tMax", t.maxMove, 1, 0) + "</div></div>" +
+      '<div class="fld"><span>Intensity</span><div class="pair">' + num("tIMin", t.minInt, 1, 0, 100) + " to " + num("tIMax", t.maxInt, 1, 0, 100) + "</div></div>" +
+      '<div class="fld"><span>Tags</span><div class="tagedit" id="tTags"></div></div>' +
+      "<h4>Effects</h4>";
+    Object.keys(FX_KINDS).forEach(function (k) {
+      var f = t.fx[k];
+      h += '<div class="fx module"><div class="h">' + FX_KINDS[k] + '<label class="switch"><input type="checkbox" data-fx="' + k + '" data-p="on"' + (f.on ? " checked" : "") + "><span></span></label></div>" +
+        '<div class="sl">Chance<input type="range" min="0" max="100" value="' + f.chance + '" data-fx="' + k + '" data-p="chance"><output>' + f.chance + "%</output></div>" +
+        '<div class="sl">Max wet<input type="range" min="0" max="100" value="' + f.max + '" data-fx="' + k + '" data-p="max"><output>' + f.max + "%</output></div>" +
+        '<div class="sl">Fade in<input type="range" min="0" max="30" step="0.5" value="' + f.ramp + '" data-fx="' + k + '" data-p="ramp"><output>' + f.ramp + "s</output></div>" +
+        '<div class="meter" data-m="' + k + '"><i></i></div></div>';
+    });
+    h += '<h4>Actions</h4><div class="row"><button class="btn" id="tDup">Duplicate</button><button class="btn danger" id="tDel">Delete sound</button></div>';
+    openInsp(h);
+    $("ix").onclick = closeInsp;
+    var relane = function () { renderMain(); document.querySelectorAll(".lane").forEach(function (x) { x.classList.toggle("sel", x.dataset.t === t.id); }); };
+    $("tQ").onclick = function () { queueTrack(t); this.classList.toggle("qon", !!queued[t.id]); this.textContent = queued[t.id] ? "Queued" : "Queue next"; };
+    $("tSolo").onclick = function () { preview(t, this); };
+    bindNum("tName", t, "name", function () { $("insp").querySelector("h3").textContent = t.name; var n = document.querySelector('.lane[data-t="' + t.id + '"] .tn'); if (n) { n.innerHTML = '<span class="led"></span>' + esc(t.name); } });
+    $("tGroup").onchange = function () { if (live[t.id] && ctx) { stopTrack(t.id, ctx.currentTime, 0.3); } t.group = this.value; changed(); renderSide(); renderMain(); };
+    $("tCol").addEventListener("input", function () { t.color = this.value; changed(); relane(); });
+    $("tColReset").onclick = function () { t.color = ""; changed(); $("tCol").value = tcolor(t); relane(); };
+    $("tFile").addEventListener("change", function () { t.file = this.value.trim(); delete bufs[t.id]; delete peaks[t.id]; changed(); relane(); warmQueue = null; warmAll(); });
+    $("tUrl").addEventListener("change", function () { t.url = this.value.trim(); if (t.url && !t.file) { t.file = nameFromUrl(t.url); $("tFile").value = t.file; } delete bufs[t.id]; delete peaks[t.id]; changed(); relane(); warmQueue = null; warmAll(); });
+    $("tVol").oninput = function () { t.vol = this.value / 100; $("tVolOut").textContent = this.value; if (live[t.id] && ctx) { live[t.id].g.gain.setTargetAtTime(t.vol, ctx.currentTime, 0.05); } changed(); };
+    $("tVol").onchange = relane;
+    $("tCh").oninput = function () { t.chance = +this.value; $("tChOut").textContent = this.value + "%"; changed(); };
+    $("tCh").onchange = relane;
+    ["tMin", "tMax", "tIMin", "tIMax"].forEach(function (id, i) { bindNum(id, t, ["minMove", "maxMove", "minInt", "maxInt"][i], null, true); $(id).addEventListener("change", relane); });
+    function paintTags() {
+      $("tTags").innerHTML = (t.tags || []).map(function (x, i) { return '<span class="tag" data-i="' + i + '" title="Remove">' + esc(x) + "</span>"; }).join("") + '<input id="tTagIn" placeholder="Add tag">';
+      $("tTags").querySelectorAll(".tag").forEach(function (s) { s.onclick = function () { t.tags.splice(+s.dataset.i, 1); changed(); paintTags(); relane(); }; });
+      $("tTagIn").onkeydown = function (e) { if (e.key === "Enter" && this.value.trim()) { t.tags = t.tags || []; t.tags.push(this.value.trim()); changed(); paintTags(); relane(); $("tTagIn").focus(); } };
+    }
+    paintTags();
+    $("insp").querySelectorAll("[data-fx]").forEach(function (el) {
+      el.addEventListener(el.type === "checkbox" ? "change" : "input", function () {
+        var f = t.fx[el.dataset.fx], p = el.dataset.p;
+        f[p] = el.type === "checkbox" ? el.checked : +el.value;
+        if (el.nextElementSibling && el.nextElementSibling.tagName === "OUTPUT") { el.nextElementSibling.textContent = el.value + (p === "ramp" ? "s" : "%"); }
+        changed();
+      });
+      el.addEventListener("change", relane);
+    });
+    $("tDup").onclick = function () { var nt = clone(t); nt.id = uid(); nt.name = t.name + " copy"; cfg.tracks.splice(cfg.tracks.indexOf(t) + 1, 0, nt); changed(); renderMain(); renderSide(); openTrack(nt); warmAll(); };
+    confirmTap($("tDel"), "Tap again to delete", function () { if (live[t.id] && ctx) { stopTrack(t.id, ctx.currentTime, 0.3); } cfg.tracks.splice(cfg.tracks.indexOf(t), 1); delete queued[t.id]; changed(); closeInsp(); renderMain(); renderSide(); });
+  }
+  /* Preview one sound by itself, outside the engine. */
+  var pv = null;
+  function preview(t, btn) {
+    ensureCtx(); if (ctx.state === "suspended") { ctx.resume(); } iosUnlock();
+    if (pv) { try { pv.stop(); } catch (e) {} pv = null; btn.textContent = "Preview"; return; }
+    btn.textContent = "Loading";
+    load(t).then(function (b) {
+      if (!b) { btn.textContent = "Preview"; toast("That sound didn't load"); return; }
+      var s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = t.vol; s.buffer = b; s.connect(g); g.connect(masterG); s.start();
+      pv = s; btn.textContent = "Stop preview"; s.onended = function () { if (pv === s) { pv = null; btn.textContent = "Preview"; } };
+    });
+  }
+
+  /* ---------- Sheets: sources, add sounds, ask ---------- */
+  function openSheet(html) { $("sheet").innerHTML = html; $("sheet").hidden = false; $("scrim").hidden = false; }
+  function closeSheet() { $("sheet").hidden = true; if (!$("insp").classList.contains("open")) { $("scrim").hidden = true; } }
+  function toast(s) { var t = $("toast"); t.textContent = s; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(function () { t.hidden = true; }, 2600); }
+  function ask(title, value, okLabel) {
+    return new Promise(function (res) {
+      openSheet("<h3>" + esc(title) + '</h3><div class="fld" style="grid-template-columns:1fr"><input type="text" id="askIn" value="' + esc(value || "") + '"></div><div class="row"><button class="btn cy" id="askOk">' + esc(okLabel || "Save") + '</button><button class="btn" id="askNo">Cancel</button></div>');
+      var i = $("askIn"); i.focus(); i.select();
+      var done = function (v) { closeSheet(); res(v); };
+      $("askOk").onclick = function () { done(i.value.trim() || null); }; $("askNo").onclick = function () { done(null); };
+      i.onkeydown = function (e) { if (e.key === "Enter") { done(i.value.trim() || null); } };
+    });
+  }
+  function counts() { var c = { Folder: 0, Dropbox: 0, Demo: 0, "This browser": 0, Missing: 0 }; cfg.tracks.forEach(function (t) { c[sourceOf(t)]++; }); return c; }
+  function paintSources() {
+    var c = counts(), led = $("srcLed"), txt;
+    if (folder.needsPermission) { txt = "Reconnect " + folder.name; led.className = "led warn"; }
+    else if (c.Missing) { txt = c.Missing + " missing"; led.className = "led warn"; }
+    else if (folder.name) { txt = folder.name; led.className = "led ok"; }
+    else if (c.Dropbox) { txt = "Dropbox"; led.className = "led ok"; }
+    else if (c.Demo) { txt = "Demo sounds"; led.className = "led ok"; }
+    else { txt = "Sounds"; led.className = "led"; }
+    $("srcText").textContent = txt;
+  }
+  $("srcChip").onclick = function () { if (folder.needsPermission) { reconnectFolder(); } else { sourcesSheet(); } };
+  function sourcesSheet() {
+    var c = counts(), missing = cfg.tracks.filter(function (t) { return sourceOf(t) === "Missing"; });
+    var h = "<h3>Sounds</h3><p class=\"note\">Sounds are matched to files by name. Connect the folder that holds them, or paste Dropbox share links.</p>" +
+      "<h4>Folder on this computer</h4><div class=\"row\"><button class=\"btn cy\" id=\"sFolder\">" + (folder.name ? "Change folder" : "Connect folder") + "</button><span class=\"note\">" +
+      (folder.name ? esc(folder.name) + ": " + Object.keys(folder.files).length + " audio files, " + c.Folder + " in use" : "Not connected") + "</span></div>" +
+      (window.showDirectoryPicker ? "" : "<p class=\"note\">This browser forgets the folder when you close the tab, so you'll connect it again next time. Chrome and Edge remember it.</p>") +
+      "<h4>Dropbox</h4><p class=\"note\">In Dropbox, use Share, then Copy link on each file, and paste the links here, one per line. Links whose file name matches a sound get attached to it; the rest become new sounds in " + esc((G(sel.group) || {}).name || "this group") + ".</p>" +
+      '<textarea id="sDbx" placeholder="https://www.dropbox.com/scl/fi/…/Part-1.mp3?rlkey=…"></textarea><div class="row" style="margin-top:8px"><button class="btn cy" id="sDbxGo">Add links</button></div>' +
+      "<h4>Status</h4><p class=\"note\">" + ["Folder", "Dropbox", "This browser", "Demo", "Missing"].filter(function (k) { return c[k]; }).map(function (k) { return k + ": " + c[k]; }).join("<br>") + "</p>" +
+      (missing.length ? '<p class="note">Missing: ' + missing.map(function (t) { return esc(t.file || t.name); }).join(", ") + "</p>" : "") +
+      '<div class="row" style="margin-top:14px"><button class="btn" id="sClose">Done</button></div>';
+    openSheet(h);
+    $("sFolder").onclick = function () { closeSheet(); connectFolder(); };
+    $("sClose").onclick = closeSheet;
+    $("sDbxGo").onclick = function () {
+      var links = $("sDbx").value.split(/\s+/).filter(function (x) { return /^https?:\/\//.test(x); }), attached = 0, added = 0;
+      links.forEach(function (u) {
+        var name = nameFromUrl(u), k = fileKey(name), hit = cfg.tracks.filter(function (t) { return fileKey(t.file) === k; });
+        if (hit.length) { hit.forEach(function (t) { t.url = u; delete peaks[t.id]; delete bufs[t.id]; }); attached++; }
+        else if (k) { var g = G(sel.group); var t = newTrack(name.replace(AUDIO_EXT, ""), name, g && g.id || cfg.groups[0].id); t.url = u; cfg.tracks.push(t); added++; }
+      });
+      changed(); closeSheet(); renderSide(); afterSourcesChanged();
+      toast((attached ? attached + " linked" : "") + (attached && added ? ", " : "") + (added ? added + " added" : "") || "No links found");
+    };
+  }
+  function addSoundsSheet(g) {
+    var used = {}; cfg.tracks.forEach(function (t) { used[fileKey(t.file)] = true; });
+    var free = Object.keys(folder.files).filter(function (k) { return !used[k]; }).sort();
+    var h = "<h3>Add sounds to " + esc(g.name) + "</h3>" +
+      (folder.name ? "<h4>From " + esc(folder.name) + "</h4>" + (free.length ? '<div id="fList">' + free.map(function (k) { return '<label class="row" style="padding:3px 0"><input type="checkbox" value="' + esc(k) + '"> <span class="mono" style="font-size:12px">' + esc(folder.files[k].name) + "</span></label>"; }).join("") + "</div>" : '<p class="note">Every file in the folder is already in the project.</p>')
+        : '<p class="note">Connect a folder to pick from it, or add files from your computer. Added files are kept in this browser.</p>') +
+      '<div class="row" style="margin-top:14px">' + (free.length ? '<button class="btn cy" id="aGo">Add selected</button><button class="btn" id="aAll">Select all</button>' : "") +
+      (folder.name ? "" : '<button class="btn cy" id="aFolder">Connect folder</button>') + '<button class="btn" id="aFiles">Add files</button><button class="btn" id="aNo">Cancel</button></div>';
+    openSheet(h);
+    $("aNo").onclick = closeSheet;
+    $("aFiles").onclick = function () { addTarget = g; $("addFiles").click(); };
+    if ($("aFolder")) { $("aFolder").onclick = function () { closeSheet(); connectFolder(); }; }
+    if ($("aAll")) { $("aAll").onclick = function () { $("fList").querySelectorAll("input").forEach(function (i) { i.checked = true; }); }; }
+    if ($("aGo")) {
+      $("aGo").onclick = function () {
+        var picks = Array.prototype.filter.call($("fList").querySelectorAll("input"), function (i) { return i.checked; });
+        picks.forEach(function (i) { var f = folder.files[i.value]; cfg.tracks.push(newTrack(f.name.replace(AUDIO_EXT, ""), f.name, g.id)); });
+        changed(); closeSheet(); renderSide(); renderMain(); paintSources(); warmAll(); toast(picks.length + " added to " + g.name);
+      };
+    }
+  }
+  var addTarget = null;
+  function addFileObjects(files, g) {
+    var list = Array.prototype.filter.call(files, function (f) { return AUDIO_EXT.test(f.name) || /^audio\//.test(f.type); });
+    if (!list.length) { return; }
+    Promise.all(list.map(function (f) { var k = fileKey(f.name); return dbPut("audio", "file:" + k, f).then(function (ok) { if (ok) { idbNames["file:" + k] = true; } }); })).then(function () {
+      list.forEach(function (f) { if (!cfg.tracks.some(function (t) { return fileKey(t.file) === fileKey(f.name) && t.group === g.id; })) { cfg.tracks.push(newTrack(f.name.replace(AUDIO_EXT, ""), f.name, g.id)); } });
+      changed(); closeSheet(); renderSide(); renderMain(); paintSources(); warmAll(); toast(list.length + " added to " + g.name);
+    });
+  }
+  $("addFiles").addEventListener("change", function () { addFileObjects(this.files, addTarget || G(sel.group)); this.value = ""; });
+  $("main").addEventListener("dragover", function (e) { e.preventDefault(); });
+  $("main").addEventListener("drop", function (e) { e.preventDefault(); if (e.dataTransfer && e.dataTransfer.files.length) { addFileObjects(e.dataTransfer.files, G(sel.group)); } });
+
+  /* ---------- Project files + presets ---------- */
+  function paintProject() {
+    $("projName").value = project.name;
+    $("preset").innerHTML = project.presets.map(function (p, i) { return '<option value="' + i + '"' + (i === project.active ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") +
+      '<option value="new">Save as new preset</option><option value="rename">Rename preset</option>' + (project.presets.length > 1 ? '<option value="delete">Delete this preset</option>' : "");
+  }
+  $("projName").addEventListener("input", function () { project.name = this.value; changed(); document.title = project.name + " · Living Score"; });
+  $("preset").addEventListener("change", function () {
+    var v = this.value, el = this;
+    if (v === "new") {
+      ask("Name the new preset", cfg.name + " 2", "Save preset").then(function (n) {
+        if (n) { var p = clone(cfg); p.name = n; project.presets.push(p); switchPreset(project.presets.length - 1); toast("Saved preset " + n); } else { paintProject(); }
+      });
+    } else if (v === "rename") {
+      ask("Rename preset", cfg.name).then(function (n) { if (n) { cfg.name = n; changed(); } paintProject(); });
+    } else if (v === "delete") {
+      ask("Type DELETE to remove " + cfg.name, "", "Delete").then(function (n) {
+        if (n === "DELETE") { project.presets.splice(project.active, 1); switchPreset(Math.max(0, project.active - 1)); } else { paintProject(); }
+      });
+    } else { switchPreset(+v); }
+    el.blur();
+  });
+  function switchPreset(i) {
+    var was = playing; if (playing) { stop(); }
+    project.active = i; useActive(); changed();
+    sel = { kind: "", group: (cfg.groups[0] || {}).id }; peaks = {}; bufs = {}; buses = {}; waveCache = {}; warmQueue = null;
+    closeInsp(); renderAll(); warmAll();
+    logLine("Preset <b>" + esc(cfg.name) + "</b>."); if (was) { setTimeout(play, 50); }
+  }
+  function projectJSON() {
+    var p = clone(project); p.saved = new Date().toISOString();
+    p.presets.forEach(function (s) { s.tracks.forEach(function (t) { delete t._dur; }); });
+    return JSON.stringify(p, null, 2);
+  }
+  function safeName() { return (project.name || "score").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "score"; }
+  function saveProject() {
+    var data = projectJSON();
+    var done = function () { dirty = false; $("saveBtn").classList.remove("dirty"); toast("Saved " + project.name); };
+    if (fileHandle && fileHandle.createWritable) {
+      fileHandle.createWritable().then(function (w) { return w.write(data).then(function () { return w.close(); }); }).then(done).catch(function () { fileHandle = null; saveProject(); });
+      return;
+    }
+    if (window.showSaveFilePicker) {
+      window.showSaveFilePicker({ suggestedName: safeName() + ".livingscore.json", types: [{ description: "Living Score project", accept: { "application/json": [".json"] } }] })
+        .then(function (h) { fileHandle = h; saveProject(); }).catch(function (e) { if (e && e.name !== "AbortError") { download(data); done(); } });
+      return;
+    }
+    download(data); done();
+  }
+  function download(data) {
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: "application/json" })); a.download = safeName() + ".livingscore.json";
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function loadProject(p, handle) {
+    if (!validProject(p)) { toast("That file isn't a Living Score project"); return; }
+    if (playing) { stop(); }
+    project = p; fileHandle = handle || null; useActive();
+    try { localStorage.setItem(KEY, JSON.stringify(project)); } catch (e) {}
+    dirty = false; $("saveBtn").classList.remove("dirty");
+    sel = { kind: "", group: (cfg.groups[0] || {}).id }; peaks = {}; bufs = {}; buses = {}; waveCache = {}; warmQueue = null;
+    closeInsp(); closeSheet(); renderAll(); warmAll(); toast("Opened " + project.name);
+  }
+  $("openBtn").onclick = function () {
+    if (window.showOpenFilePicker) {
+      window.showOpenFilePicker({ types: [{ description: "Living Score project", accept: { "application/json": [".json"] } }] }).then(function (hs) {
+        var h = hs[0]; return h.getFile().then(function (f) { return f.text(); }).then(function (txt) { loadProject(JSON.parse(txt), h); });
+      }).catch(function (e) { if (e && e.name !== "AbortError") { toast("Couldn't open that file"); } });
+    } else { $("openFile").click(); }
+  };
+  $("openFile").addEventListener("change", function () {
+    var f = this.files[0]; this.value = ""; if (!f) { return; }
+    f.text().then(function (txt) { loadProject(JSON.parse(txt)); }).catch(function () { toast("Couldn't read that file"); });
+  });
+  $("saveBtn").onclick = saveProject;
+  $("menuBtn").onclick = function () {
+    openSheet('<h3>Project</h3><div class="row" style="flex-direction:column;align-items:stretch">' +
+      '<button class="btn" id="mNew">New empty project</button>' +
+      '<button class="btn" id="mDemo">Open the Spyre demo</button>' +
+      '<button class="btn" id="mSaveAs">Save a copy</button>' +
+      '<button class="btn" id="mClose">Close</button></div>' +
+      '<p class="note" style="margin-top:14px">Your work is kept in this browser as you go. Save writes a project file you can keep in Dropbox and open on any computer. The sounds stay in your folder or Dropbox; the project only stores names and links.</p>');
+    $("mClose").onclick = closeSheet;
+    $("mSaveAs").onclick = function () { closeSheet(); fileHandle = null; saveProject(); };
+    confirmTap($("mNew"), dirty ? "Unsaved changes. Tap again" : "Tap again to start fresh", function () { loadProject(BLANK()); });
+    confirmTap($("mDemo"), dirty ? "Unsaved changes. Tap again" : "Tap again to open it", function () { loadProject(DEMO()); });
+  };
+  window.addEventListener("beforeunload", function (e) { if (dirty && fileHandle) { e.preventDefault(); e.returnValue = ""; } });
+  var rz = null; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(function () { waveCache = {}; cfg.tracks.forEach(function (t) { drawWave(t); }); drawSpectrum(); }, 150); });
+
+  function renderAll() { paintProject(); document.title = project.name + " · Living Score"; renderSide(); renderMain(); paintAll(); paintSources(); }
+  sel.group = (cfg.groups[0] || {}).id;
+  renderAll(); drawSpectrum(); setStatus("Ready");
+  window.__ls = { get cfg() { return cfg; }, get live() { return live; }, setMove: setMove, get cur() { return cur; } };
+})();
