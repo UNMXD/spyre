@@ -795,7 +795,9 @@ if (typeof document !== "undefined") {
      picks on the names screen; online each phone sends its own; the
      computer and puzzles use the classic army. */
   var LOADOUT_KEY = "spyreLoadout";
-  function cleanLo(o) { o = o || {}; return { archer: o.archer === "harpoon" ? "harpoon" : "archer", mage: o.mage === "jester" ? "jester" : "mage", brute: o.brute === "slymander" ? "slymander" : "brute" }; }
+  /* Dec 31 (Bobby): only Birdsong / Raster can be swapped. Loon and Guhlug are
+     out of the game (their code stays, unused); old saved picks fall back. */
+  function cleanLo(o) { o = o || {}; return { archer: o.archer === "harpoon" ? "harpoon" : "archer", mage: "mage", brute: "brute" }; }
   var myLoadout = cleanLo((function () { try { return JSON.parse(localStorage.getItem(LOADOUT_KEY) || "null"); } catch (e) { return null; } })());
   var passLoB = cleanLo(null);
   function saveLo() { try { localStorage.setItem(LOADOUT_KEY, JSON.stringify(myLoadout)); } catch (e) {} }
@@ -4416,7 +4418,7 @@ if (typeof document !== "undefined") {
      swappable slots, from portrait cards. It sits in front of Play, Play
      online and Pass and play (White, then Black) without touching their own
      handlers: the first press opens it, Fight presses the button again. */
-  var CS_SLOTS = [["archer", ["archer", "harpoon"]], ["mage", ["mage", "jester"]], ["brute", ["brute", "slymander"]]];
+  var CS_SLOTS = [["archer", ["archer", "harpoon"]]];
   var csEl = document.getElementById("charSelect"), csSlots = document.getElementById("csSlots"), csPass = false, csNext = null;
   var CS_LABEL = { archer: "Archers \u00d72", mage: "Mage", brute: "Brutes \u00d72" };
   var csPrevArmy = null;
@@ -4448,7 +4450,7 @@ if (typeof document !== "undefined") {
     return b;
   }
   function csPaint(color, lo) {
-    csSlots.innerHTML = '<p class="csNote csLead">Your whole army fights. Pick one from each pair.</p>';
+    csSlots.innerHTML = '<p class="csNote csLead">Your whole army fights. Pick your archers.</p>';
     CS_SLOTS.forEach(function (sl) {
       var lab = document.createElement("p"); lab.className = "csPair"; lab.textContent = CS_LABEL[sl[0]] || ""; csSlots.appendChild(lab);
       var row = document.createElement("div"); row.className = "csRow";
@@ -5163,7 +5165,7 @@ if (typeof document !== "undefined") {
     slymander: "Takes Drumm's place if you pick him (you can't have both). Regurge: he brings up slime onto 2 squares in a straight or diagonal line. The slime stays while he reloads (3 turns). Any enemy on it, spat on or shoved or pulled onto it later, is Stuck: it can't move itself, but it can still act where it stands, and a shove can knock it out. His own pieces ignore it. If Guhlug dies, the slime dries at once. Slow: he's a slug, so an arrow pins him for 2 turns instead of 1.",
     jester: "Takes Lorkiel's place if you pick him. Amused: any enemy straight beside him is laughing too hard to use its special (no shot, chain, charge, Recall, raise, double shove, sacrifice or pull, and Nerborn can't petrify). It can still step and shove, and it's free the moment it steps away. A pinned or stunned Loon distracts no one. Last Laugh: whoever shoves him off the tower or into the Spyre dies laughing with him. Killing him from range (an arrow, Raster's chain) is safe."
   };
-  var GUIDE_ORDER = ["queen", "highguard", "infantry", "brute", "archer", "mage", "gargoyle", "wraith", "harpoon", "jester", "slymander"];
+  var GUIDE_ORDER = ["queen", "highguard", "infantry", "brute", "archer", "mage", "gargoyle", "wraith", "harpoon"];
   var GUIDE_MAP = {}; GUIDE.forEach(function (g) { GUIDE_MAP[g[0]] = g[1]; });
   document.getElementById("pieceList").innerHTML = GUIDE_ORDER.map(function (t) {
     var moves = (GUIDE_MAP[t] || []).map(function (mv) {

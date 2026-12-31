@@ -54,6 +54,7 @@ Last updated: 2026-12-22. This file is kept current by Claude after every change
 - See IDEAS.md: Chaos mode with champion select (Hellfire cannon in the Mage slot, Grappling goblin in a Gargoyle slot), adaptive ranked ladder, scripted trash talk from computer personalities, a game-health report in the trainer.
 
 ## Recent changes (newest first)
+- Dec 31: Loon and Guhlug REMOVED from play (Bobby). Character select only offers Birdsong or Raster. Their code stays in the engine, unused.
 - Dec 30 (later): Guhlug shipped (Spit/slime terrain/Stuck, Slow pin, Slimed! line).
 - Dec 30: roster shipped: renames, character select, Raster (Reel In) and Loon (Amused + Last Laugh), card status line, Bobby's commentator files. Bots: new army vs original about even (13/24 with no stun).
 - Dec 22 playtest (Bobby vs Dam): strong chess-like tension; players pull pieces in during the 5 moves before the collapse; no piece fell until after it. Protect this feeling.

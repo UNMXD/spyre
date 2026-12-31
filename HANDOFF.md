@@ -797,3 +797,4 @@ Artifact: publish_files with every game file (index.html, css, js, assets) in mo
 - Dec 30: Grapple chain animates like a measuring tape: shoots out (0-250 ms), hook stays in the target, chain's start moves with Raster to the landing square while it shortens (260-450 ms), then fades. chainFx z.land.
 - Dec 30: Guhlug board icon is now a front-on slug HEAD (dome, eye stalks with pupils, wide drooling grin, side warts).
 - Dec 30: Guhlug board icon redrawn from Bobby's reference (rearing slug monster): slug foot, scaly hood on the left, tall neck with belly line, horned head (two long stalks, two short), vertical mouth slit with teeth. Previous cartoon head rejected as corny.
+- Dec 31: ROSTER TRIMMED (Bobby: stick to the main characters). CS_SLOTS = archer only; cleanLo forces mage/brute (old saved picks and online lo fall back); GUIDE_ORDER drops jester/slymander. Loon/Guhlug code, icons, sounds kept but unreachable. Shipped.
