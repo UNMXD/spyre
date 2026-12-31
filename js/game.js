@@ -4450,12 +4450,10 @@ if (typeof document !== "undefined") {
     return b;
   }
   function csPaint(color, lo) {
-    csSlots.innerHTML = '<p class="csNote csLead">Your whole army fights. Pick your archers.</p>';
+    csSlots.innerHTML = "";
     CS_SLOTS.forEach(function (sl) {
-      var lab = document.createElement("p"); lab.className = "csPair"; lab.textContent = CS_LABEL[sl[0]] || ""; csSlots.appendChild(lab);
       var row = document.createElement("div"); row.className = "csRow";
       sl[1].forEach(function (t, ti) {
-        if (ti === 1) { var or = document.createElement("span"); or.className = "csOr"; or.textContent = "or"; row.appendChild(or); }
         var b = document.createElement("button"); b.type = "button"; b.className = "csCard" + (lo[sl[0]] === t ? " on" : "");
         b.setAttribute("aria-pressed", lo[sl[0]] === t ? "true" : "false");
         var sp = (CARD_MOVES[t] || [])[0] || ["", "", ""];
@@ -4465,7 +4463,6 @@ if (typeof document !== "undefined") {
       });
       csSlots.appendChild(row);
     });
-    csSlots.insertAdjacentHTML("beforeend", csArmy(color, lo));
   }
   function csOpen(color, lo, who, done) {
     document.getElementById("csWho").textContent = who; csNext = done; csPrevArmy = null; csPaint(color, lo); csEl.hidden = false;
@@ -4478,14 +4475,14 @@ if (typeof document !== "undefined") {
     var b = ev.target.closest && ev.target.closest("#titleCpu, #titleOnline");
     if (!b) { return; }
     ev.stopImmediatePropagation(); ev.preventDefault();
-    csOpen("w", myLoadout, "Your army", function () { csReplay(function () { b.click(); }); });
+    csOpen("w", myLoadout, "Choose", function () { csReplay(function () { b.click(); }); });
   }, true);
   document.addEventListener("submit", function (ev) {
     if (csPass || ev.target.id !== "nameScreen") { return; }
     ev.stopImmediatePropagation(); ev.preventDefault();
     var f = ev.target, wn = (document.getElementById("nameInW").value.trim() || "White"), bn = (document.getElementById("nameInB").value.trim() || "Black");
-    csOpen("w", myLoadout, wn + "'s army", function () {
-      csOpen("b", passLoB, bn + "'s army", function () { csReplay(function () { f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event("submit", { cancelable: true })); }); });
+    csOpen("w", myLoadout, wn + ", choose", function () {
+      csOpen("b", passLoB, bn + ", choose", function () { csReplay(function () { f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event("submit", { cancelable: true })); }); });
     });
   }, true);
   /* Title screen: a saved online game (page reloaded, app closed) can be

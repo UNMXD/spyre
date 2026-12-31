@@ -805,3 +805,8 @@ Artifact: publish_files with every game file (index.html, css, js, assets) in mo
 - Sounds: connected folder (File System Access, remembered in Chrome/Edge; webkitdirectory fallback), Dropbox share links (rewritten to dl.dropboxusercontent.com), files dropped into the browser (IndexedDB), demo.
 - Project files (.livingscore.json) hold presets; each preset is a full groups+tracks setup. Autosaves to localStorage key livingScore.project.v3.
 - Meant to move to its own repo (UNMXD/living-score) once Bobby creates it; this session can't create repos.
+
+## Dec 31: Character select simplified
+- Screen now just says "Choose" (pass-and-play: "<name>, choose"), two cards, Play, Back.
+- Removed the kicker line, the lead text, the "Archers x2" label, the "or" and the live army preview (csArmy() kept, unused).
+- Top padding respects the iPhone safe area, so the title no longer hides under the notch. ?v=12311750.
