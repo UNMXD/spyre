@@ -823,3 +823,7 @@ Artifact: publish_files with every game file (index.html, css, js, assets) in mo
 - onlineSid is new per online session (resume without a reload was being ignored as repeats).
 - localnet host now opens on first message, like the relay. Tested two-tab: step away + resume, and catch-up after missing a move. ?v=12311850.
 - A private server (Cloudflare Worker + Durable Object) would need Bobby's free Cloudflare account; not done.
+
+## Dec 31: Raster shelved (main game only)
+- Bobby's wife: focus on the main game. cleanLo() now always gives the base army (old saved or online picks fall back to Birdsong). CS_SLOTS = [], and the pick screen's capture listeners skip when there are no slots, so Play / Play online / Pass and play go straight in. GUIDE_ORDER drops harpoon.
+- All Raster code (engine Reel In/Grapple + pin, icons, chain fx, portrait) kept, unreachable. To bring him back: CS_SLOTS = [["archer", ["archer","harpoon"]]] and restore cleanLo's archer line. ?v=12311900.
