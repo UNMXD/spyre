@@ -1,4 +1,4 @@
-/* Living Score: an adaptive music engine.
+/* REACT: an adaptive music engine.
    A project holds presets; each preset is a full setup of groups and tracks.
    Sounds come from a connected folder, Dropbox links, files kept in this
    browser, or the bundled Spyre demo stems. */
@@ -568,7 +568,7 @@
     var n = Math.floor(w / 5);
     if (!freq && analyser) { freq = new Uint8Array(analyser.frequencyBinCount); }
     if (analyser && playing) { analyser.getByteFrequencyData(freq); }
-    sctx.fillStyle = "#c4d79a";
+    sctx.fillStyle = "#ff8347";
     for (var i = 0; i < n; i++) {
       var v = 0;
       if (freq && playing) { var lo = Math.floor(Math.pow(i / n, 2) * freq.length * 0.7), hi = Math.max(lo + 1, Math.floor(Math.pow((i + 1) / n, 2) * freq.length * 0.7)); for (var j = lo; j < hi; j++) { v = Math.max(v, freq[j]); } v /= 255; }
@@ -649,7 +649,7 @@
     var x = p * wc.W;
     c.drawImage(wc.dim, 0, 0);
     c.save(); c.beginPath(); c.rect(0, 0, x, wc.H); c.clip(); c.drawImage(wc.lit, 0, 0); c.restore();
-    c.fillStyle = "#e7e7db"; c.shadowBlur = 0; c.fillRect(x - wc.dpr, 0, 2 * wc.dpr, wc.H); c.shadowBlur = 0;
+    c.fillStyle = "#fff2f2"; c.shadowBlur = 0; c.fillRect(x - wc.dpr, 0, 2 * wc.dpr, wc.H); c.shadowBlur = 0;
   }
   function drawPlayheads(now) {
     Object.keys(live).forEach(function (id) { var b = bufs[id], t = byId(id); if (!b || !t) { return; } drawWave(t, originalPosition(live[id],b,now)/b.duration); });
@@ -1048,7 +1048,7 @@
     $("preset").innerHTML = project.presets.map(function (p, i) { return '<option value="' + i + '"' + (i === project.active ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") +
       '<option value="new">Save as new preset</option><option value="rename">Rename preset</option>' + (project.presets.length > 1 ? '<option value="delete">Delete this preset</option>' : "");
   }
-  $("projName").addEventListener("input", function () { project.name = this.value; changed(); document.title = project.name + " · LIV Studio"; });
+  $("projName").addEventListener("input", function () { project.name = this.value; changed(); document.title = project.name + " · REACT"; });
   $("preset").addEventListener("change", function () {
     var v = this.value, el = this;
     if (v === "new") {
@@ -1085,7 +1085,7 @@
       return;
     }
     if (window.showSaveFilePicker) {
-      window.showSaveFilePicker({ suggestedName: safeName() + ".livingscore.json", types: [{ description: "Living Score project", accept: { "application/json": [".json"] } }] })
+      window.showSaveFilePicker({ suggestedName: safeName() + ".livingscore.json", types: [{ description: "REACT project", accept: { "application/json": [".json"] } }] })
         .then(function (h) { fileHandle = h; saveProject(); }).catch(function (e) { if (e && e.name !== "AbortError") { download(data); done(); } });
       return;
     }
@@ -1096,7 +1096,7 @@
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
   function loadProject(p, handle) {
-    if (!validProject(p)) { toast("That file isn't a Living Score project"); return; }
+    if (!validProject(p)) { toast("That file isn't a REACT project"); return; }
     if (playing) { stop(); }
     project = p; fileHandle = handle || null; useActive();
     try { localStorage.setItem(KEY, JSON.stringify(project)); } catch (e) {}
@@ -1106,7 +1106,7 @@
   }
   $("openBtn").onclick = function () {
     if (window.showOpenFilePicker) {
-      window.showOpenFilePicker({ types: [{ description: "Living Score project", accept: { "application/json": [".json"] } }] }).then(function (hs) {
+      window.showOpenFilePicker({ types: [{ description: "REACT project", accept: { "application/json": [".json"] } }] }).then(function (hs) {
         var h = hs[0]; return h.getFile().then(function (f) { return f.text(); }).then(function (txt) { loadProject(JSON.parse(txt), h); });
       }).catch(function (e) { if (e && e.name !== "AbortError") { toast("Couldn't open that file"); } });
     } else { $("openFile").click(); }
@@ -1131,7 +1131,7 @@
   window.addEventListener("beforeunload", function (e) { if (dirty && fileHandle) { e.preventDefault(); e.returnValue = ""; } });
   var rz = null; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(function () { waveCache = {}; cfg.tracks.forEach(function (t) { drawWave(t); }); drawSpectrum(); $("scrim").hidden = $("sheet").hidden && (window.innerWidth > 1000 || !$("insp").classList.contains("open")); }, 150); });
 
-  function renderAll() { paintProject(); document.title = project.name + " · LIV Studio"; renderSide(); renderMain(); paintAll(); paintSources(); if (window.innerWidth > 1000 && G(sel.group)) { openGroup(G(sel.group)); } }
+  function renderAll() { paintProject(); document.title = project.name + " · REACT"; renderSide(); renderMain(); paintAll(); paintSources(); if (window.innerWidth > 1000 && G(sel.group)) { openGroup(G(sel.group)); } }
   sel.group = (cfg.groups[0] || {}).id;
   closeInsp(); renderAll(); drawSpectrum(); setStatus("Ready");
   window.__ls = { get cfg() { return cfg; }, get live() { return live; }, setMove: setMove, get cur() { return cur; } };
