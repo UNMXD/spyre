@@ -63,7 +63,7 @@
     };
   }
   function BLANK() {
-    return { app: "living-score", v: 3, name: "Untitled score", demo: false, active: 0, presets: [{ name: "Main", groups: [{ id: uid(), name: "Part A", color: "#a5bd86", sig: "4/4", bpm: "", bars: 16, quant: 4, minMove: 0, maxMove: 999, minInt: 0, maxInt: 100, weight: 1 }, { id: "free", name: "Over anything", color: "#8ca88e", free: true }], tracks: [] }] };
+    return { app: "living-score", v: 3, name: "Untitled score", demo: false, active: 0, presets: [{ name: "Main", groups: [{ id: uid(), name: "Part A", color: "#a5bd86", sig: "4/4", bpm: "120", clockMode: "tempo", bars: 16, quant: 4, minMove: 0, maxMove: 999, minInt: 0, maxInt: 100, weight: 1 }, { id: "free", name: "Over anything", color: "#8ca88e", free: true }], tracks: [] }] };
   }
   function validProject(p) { return p && p.app === "living-score" && Array.isArray(p.presets) && p.presets.length && p.presets.every(function (s) { return Array.isArray(s.groups) && Array.isArray(s.tracks); }); }
 
@@ -241,7 +241,22 @@
       }).catch(function () {}).then(function () { setTimeout(next, 15); });
     })();
   }
-  function groupLen(g) { var len = 0; tracksOf(g.id).forEach(function (t) { if (bufs[t.id]) { len = Math.max(len, bufs[t.id].duration); } }); return len; }
+  function quarterBeats(g) {
+    var sig = String(g.sig || "").match(/^\s*(\d+)\s*\/\s*(\d+)\s*$/);
+    return sig && +sig[1] > 0 && +sig[2] > 0 ? +sig[1] * 4 / +sig[2] : 4;
+  }
+  function validBpm(g) { var bpm = +g.bpm; return Number.isFinite(bpm) && bpm >= 20 && bpm <= 400 ? bpm : 0; }
+  function tempoLoopLen(g) { var bpm = validBpm(g); return bpm ? Math.max(1, +g.bars || 1) * quarterBeats(g) * 60 / bpm : 0; }
+  function groupLen(g) {
+    if (g.clockMode === "tempo" && tempoLoopLen(g)) { return tempoLoopLen(g); }
+    var len = 0; tracksOf(g.id).forEach(function (t) { if (bufs[t.id]) { len = Math.max(len, bufs[t.id].duration); } }); return len;
+  }
+  function tempoText(g, actualLen) {
+    if (!g || g.free) { return "— BPM"; }
+    if (g.clockMode === "tempo" && validBpm(g)) { return validBpm(g) + " BPM"; }
+    if (actualLen > 0) { return (Math.round(Math.max(1,+g.bars || 1)*quarterBeats(g)*60/actualLen*10)/10) + " BPM (grid)"; }
+    return validBpm(g) ? validBpm(g) + " BPM (label)" : "— BPM";
+  }
   function eligibleTrack(t) { var m = move(), I = intensity(); return m >= t.minMove && m <= t.maxMove && I >= t.minInt && I <= t.maxInt; }
   function eligibleGroup(g) { var m = move(), I = intensity(); return !g.free && m >= g.minMove && m <= g.maxMove && I >= g.minInt && I <= g.maxInt && tracksOf(g.id).length > 0; }
   function pickGroup() {
@@ -354,7 +369,7 @@
     var now = ctx.currentTime;
     if (state.auto && Date.now() >= state.autoAt) { setMove(state.move + 1); state.autoAt = Date.now() + state.autoSec * 1000; }
     if (now >= nextAt - 6) { cfg.groups.filter(eligibleGroup).forEach(function (g) { tracksOf(g.id).forEach(function (t) { if (!bufs[t.id] && sourceOf(t) !== "Missing") { load(t); } }); }); }
-    if (now >= nextAt - 1.5) { planLoop(Math.max(nextAt, now + 0.1)); }
+    if (now >= nextAt - (loopLen > 0 ? Math.min(1.5, Math.max(0.05, loopLen * 0.15)) : 0.1)) { planLoop(Math.max(nextAt, now + 0.1)); }
     if (cur && loopLen) {
       var L = qLenOf(cur), qi = Math.floor((now + 0.3 - loopStart) / L.q);
       if (qi > lastQ && loopStart + qi * L.q < nextAt - 0.2) { lastQ = qi; quantPoint(loopStart + qi * L.q); }
@@ -485,7 +500,7 @@
       var now = ctx.currentTime, L = qLenOf(cur), p = Math.min(1, Math.max(0, (now - loopStart) / loopLen));
       $("loopFill").style.width = (p * 100) + "%";
       $("ringProg").setAttribute("stroke-dasharray", (p * 100).toFixed(2) + " 100");
-      $("nowMeta").textContent = "Bar " + Math.min(+cur.bars, Math.floor((now - loopStart) / L.bar) + 1) + " of " + cur.bars + (cur.sig ? "  " + cur.sig : "") + (cur.bpm ? "  " + cur.bpm + " bpm" : "");
+      $("nowMeta").textContent = "Bar " + Math.max(1, Math.min(+cur.bars, Math.floor((now - loopStart) / L.bar) + 1)) + " of " + cur.bars + (cur.sig ? "  " + cur.sig : "") + "  ·  " + tempoText(cur, loopLen);
       paintUpcoming(now); drawPlayheads(now); paintMeters(now);
     }
     if (playing) { requestAnimationFrame(tick); } else { drawSpectrum(); }
@@ -501,7 +516,25 @@
 
   /* ---------- Waveforms ---------- */
   var waveCache = {};
-  function tcolor(t) { var g = G(t.group); return t.color || (g && g.color) || "#a5bd86"; }
+  /* Automatic colors are assigned once per track and survive reordering and saving. */
+  var TRACK_COLORS = ["#8ce9ff","#ff92c2","#b3f577","#c4a2ff","#ffbd75","#70e8ca","#f9ee78","#83abff","#ff8c89","#e7a7ff","#7be4a2","#ffcf9d","#b3b5ff","#ffabd9","#9eeff0","#d7f58a","#ff9d76","#7ad4ff","#d0a8ed","#fce0a4","#89f2bb","#f7a9a3","#a3c5ff","#e8ef8c"];
+  function pastelHex(h, sat, light) {
+    var c = (1 - Math.abs(2 * light - 1)) * sat, hp = h / 60, x = c * (1 - Math.abs(hp % 2 - 1)), m = light - c / 2;
+    var rgb = hp < 1 ? [c,x,0] : hp < 2 ? [x,c,0] : hp < 3 ? [0,c,x] : hp < 4 ? [0,x,c] : hp < 5 ? [x,0,c] : [c,0,x];
+    return "#" + rgb.map(function (v) { return Math.round((v + m) * 255).toString(16).padStart(2,"0"); }).join("");
+  }
+  function ensureTrackColors() {
+    var used = new Set(), next = 0, generated = 0;
+    cfg.tracks.forEach(function (t) { if (t.autoColor) { used.add(t.autoColor.toLowerCase()); } if (t.color) { used.add(t.color.toLowerCase()); } });
+    cfg.tracks.forEach(function (t) {
+      if (t.autoColor) { return; }
+      while (next < TRACK_COLORS.length && used.has(TRACK_COLORS[next])) { next++; }
+      var color = TRACK_COLORS[next++];
+      if (!color) { do { var n = generated++; color = pastelHex((n * 137.508 + 36) % 360, .80 + (n % 3) * .08, .69 + (n % 4) * .035); } while (used.has(color)); }
+      t.autoColor = color; used.add(color);
+    });
+  }
+  function tcolor(t) { if (!t.autoColor) { ensureTrackColors(); } return t.color || t.autoColor || "#8ce9ff"; }
   function laneCanvas(id) { return document.querySelector('.lane[data-t="' + id + '"] canvas.scope'); }
   function buildWave(t, cv) {
     var w = cv.clientWidth || 600, h = cv.clientHeight || 30, dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -513,14 +546,14 @@
       x.beginPath(); x.moveTo(0, mid);
       for (var i = 0; i < pk.length; i++) { x.lineTo(i / (pk.length - 1) * W, mid - pk[i] * amp); }
       for (i = pk.length - 1; i >= 0; i--) { x.lineTo(i / (pk.length - 1) * W, mid + pk[i] * amp); }
-      x.closePath(); x.globalAlpha = alpha * 0.22; x.fillStyle = col; x.fill();
+      x.closePath(); x.globalAlpha = alpha * 0.30; x.fillStyle = col; x.fill();
       x.globalAlpha = alpha; x.lineWidth = 1.2 * dpr; x.strokeStyle = col;
       if (glow) { x.shadowColor = col; x.shadowBlur = 0; }
       x.beginPath(); for (i = 0; i < pk.length; i++) { var X = i / (pk.length - 1) * W; if (i) { x.lineTo(X, mid - pk[i] * amp); } else { x.moveTo(X, mid - pk[i] * amp); } } x.stroke();
       x.beginPath(); for (i = 0; i < pk.length; i++) { X = i / (pk.length - 1) * W; if (i) { x.lineTo(X, mid + pk[i] * amp); } else { x.moveTo(X, mid + pk[i] * amp); } } x.stroke();
       return c;
     }
-    return { W: W, H: H, dim: make(0.45, false), lit: make(1, true), dpr: dpr };
+    return { W: W, H: H, dim: make(0.74, false), lit: make(1, true), dpr: dpr };
   }
   function drawWave(t, p) {
     var cv = laneCanvas(t.id); if (!cv) { return; }
@@ -561,9 +594,9 @@
     });
     h += '<button class="addg" id="addGroup">Add group</button>';
     $("side").innerHTML = h;
-    $("side").querySelectorAll(".gbtn").forEach(function (b) { b.onclick = function () { sel.group = b.dataset.g; trackSearch = ""; renderSide(); renderMain(); if (window.innerWidth > 1000) { openGroup(G(sel.group)); } }; });
+    $("side").querySelectorAll(".gbtn").forEach(function (b) { b.onclick = function () { sel.group = b.dataset.g; trackSearch = ""; renderSide(); renderMain(); if (!playing) { $("nowMeta").textContent = tempoText(G(sel.group), 0); } if (window.innerWidth > 1000) { openGroup(G(sel.group)); } }; });
     $("addGroup").onclick = function () {
-      var g = { id: uid(), name: "New group", color: ["#a5bd86", "#aa96b6", "#bc8170", "#b8a072", "#889ab9", "#b997a7"][cfg.groups.length % 6], sig: "4/4", bpm: "", bars: 16, quant: 4, minMove: 0, maxMove: 999, minInt: 0, maxInt: 100, weight: 1 };
+      var g = { id: uid(), name: "New group", clockMode: "tempo", color: ["#a5bd86", "#aa96b6", "#bc8170", "#b8a072", "#889ab9", "#b997a7"][cfg.groups.length % 6], sig: "4/4", bpm: "120", bars: 16, quant: 4, minMove: 0, maxMove: 999, minInt: 0, maxInt: 100, weight: 1 };
       var fi = cfg.groups.findIndex(function (x) { return x.free; }); cfg.groups.splice(fi < 0 ? cfg.groups.length : fi, 0, g);
       sel.group = g.id; changed(); renderSide(); renderMain(); openGroup(g);
     };
@@ -576,7 +609,7 @@
   function groupRules(g) {
     if (g.free) { return "Plays over any group. Each sound rolls its chance at every loop line."; }
     var p = [];
-    if (g.sig) { p.push(g.sig); } if (g.bpm) { p.push(g.bpm + " bpm"); }
+    if (g.sig) { p.push(g.sig); } p.push(tempoText(g, cur === g && playing ? loopLen : 0)); p.push(g.clockMode === "tempo" ? "Tempo clock" : "Audio-length clock");
     p.push(g.bars + " bars a loop", "enters every " + g.quant + " bar" + (+g.quant === 1 ? "" : "s"));
     var r = [rangeText(g.minMove, g.maxMove, "Move"), rangeText(g.minInt, g.maxInt, "Int")].filter(Boolean).join(", ");
     return p.join("  /  ") + (r ? "  /  " + r : "");
@@ -595,6 +628,7 @@
   function renderMain() {
     var g = G(sel.group) || cfg.groups[0]; if (!g) { $("main").innerHTML = '<div class="empty">Add a group to start.</div>'; return; }
     sel.group = g.id;
+    ensureTrackColors();
     var list = tracksOf(g.id), h = '<div class="ghead" style="--gc:' + esc(g.color) + '"><div><h2>' + esc(g.name) + '</h2><div class="rules">' + esc(groupRules(g)) + '</div></div><div class="acts">' +
       (g.free ? "" : '<button class="btn' + (queuedGroup === g ? " qon" : "") + '" id="qGroup">' + (queuedGroup === g ? "Queued" : "Queue group") + "</button>") +
       '<button class="btn" id="editGroup">Group settings</button><button class="btn cy" id="addSounds">+ Import</button></div></div>' +
@@ -634,7 +668,7 @@
     $("nowGroup").textContent = cur ? cur.name : (playing ? "Loading" : "Ready");
     $("now").style.setProperty("--gc", cur ? cur.color : "");
     $("ringProg").style.stroke = cur ? cur.color : "";
-    if (!playing) { $("nowMeta").textContent = "Press play"; $("loopFill").style.width = "0"; $("ringProg").setAttribute("stroke-dasharray", "0 100"); $("upcoming").innerHTML = ""; $("upcoming")._s = ""; }
+    if (!playing) { $("nowMeta").textContent = tempoText(G(sel.group), 0); $("loopFill").style.width = "0"; $("ringProg").setAttribute("stroke-dasharray", "0 100"); $("upcoming").innerHTML = ""; $("upcoming")._s = ""; }
     var ll = $("loopLine"); ll.querySelectorAll("b").forEach(function (x) { x.remove(); });
     if (cur && +cur.bars && +cur.quant) { for (var i = +cur.quant; i < +cur.bars; i += +cur.quant) { var d = document.createElement("b"); d.style.left = (i / cur.bars * 100) + "%"; ll.appendChild(d); } }
     renderSide(); paintState();
@@ -671,7 +705,9 @@
     if (!g.free) {
       h += "<h4>Timing</h4>" +
         '<div class="fld"><span>Time signature</span><input type="text" id="gSig" value="' + esc(g.sig || "") + '" placeholder="4/4"></div>' +
-        '<div class="fld"><span>BPM</span><input type="text" id="gBpm" value="' + esc(g.bpm || "") + '" placeholder="Optional label"></div>' +
+        '<div class="fld"><span>BPM</span>' + num("gBpm", g.bpm || "", 0.1, 20, 400) + '</div>' +
+        '<div class="fld"><span>Clock source</span><select id="gClock"><option value="audio"' + (g.clockMode !== "tempo" ? " selected" : "") + '>Audio length</option><option value="tempo"' + (g.clockMode === "tempo" ? " selected" : "") + '>BPM + bars</option></select></div>' +
+        '<p class="note" id="clockNote">' + (g.clockMode === "tempo" ? "BPM and signature set the bar grid. Audio is not time-stretched." : "Audio length sets the grid; BPM is a label. Select BPM + bars for a tempo-driven grid.") + '</p>' +
         '<div class="fld"><span>Bars per loop</span>' + num("gBars", g.bars, 1, 1) + "</div>" +
         '<div class="fld"><span>Sounds enter every</span><div class="pair">' + num("gQuant", g.quant, 1, 1) + " bars</div></div>" +
         "<h4>When this group plays</h4>" +
@@ -683,18 +719,27 @@
     h += '<h4>Actions</h4><div class="row">' + (g.free ? "" : '<button class="btn" id="gDup">Duplicate group</button><button class="btn danger" id="gDel">Delete group</button>') + "</div>";
     openInsp(h);
     $("ix").onclick = closeInsp;
-    var redraw = function () { renderSide(); var hd = document.querySelector(".ghead"); if (hd) { hd.querySelector("h2").textContent = g.name; hd.querySelector(".rules").textContent = groupRules(g); hd.style.setProperty("--gc", g.color); } $("insp").querySelector("h3").textContent = g.name; };
+    var redraw = function () { renderSide(); var hd = document.querySelector(".ghead"); if (hd) { hd.querySelector("h2").textContent = g.name; hd.querySelector(".rules").textContent = groupRules(g); hd.style.setProperty("--gc", g.color); } $("insp").querySelector("h3").textContent = g.name; if (!playing) { $("nowMeta").textContent = tempoText(g, 0); } };
     bindNum("gName", g, "name", redraw);
     $("gCol").addEventListener("input", function () { g.color = this.value; changed(); waveCache = {}; renderSide(); renderMain(); });
     if (!g.free) {
-      bindNum("gSig", g, "sig", redraw); bindNum("gBpm", g, "bpm", redraw);
+      bindNum("gSig", g, "sig", redraw);
+      $("gBpm").onchange = function () {
+        var v = +this.value; if (this.value === "" && g.clockMode !== "tempo") { g.bpm = ""; } else if (Number.isFinite(v) && v >= 20 && v <= 400) { g.bpm = v; }
+        this.value = g.bpm || ""; changed(); redraw();
+      };
+      $("gClock").onchange = function () {
+        g.clockMode = this.value; if (g.clockMode === "tempo" && !validBpm(g)) { g.bpm = 120; $("gBpm").value = 120; }
+        $("clockNote").textContent = g.clockMode === "tempo" ? "BPM and signature set the bar grid. Audio is not time-stretched; use stems exported at this tempo." : "Audio length sets the grid; BPM is a label. Select BPM + bars for a tempo-driven grid.";
+        changed(); redraw();
+      };
       bindNum("gBars", g, "bars", redraw, true); bindNum("gQuant", g, "quant", redraw, true);
       bindNum("gMin", g, "minMove", redraw, true); bindNum("gMax", g, "maxMove", redraw, true);
       bindNum("gIMin", g, "minInt", redraw, true); bindNum("gIMax", g, "maxInt", redraw, true);
       bindNum("gW", g, "weight", redraw);
       $("gDup").onclick = function () {
         var ng = clone(g); ng.id = uid(); ng.name = g.name + " copy"; cfg.groups.splice(cfg.groups.indexOf(g) + 1, 0, ng);
-        tracksOf(g.id).forEach(function (t) { var nt = clone(t); nt.id = uid(); nt.group = ng.id; cfg.tracks.push(nt); });
+        tracksOf(g.id).forEach(function (t) { var nt = clone(t); nt.id = uid(); nt.color = ""; delete nt.autoColor; nt.group = ng.id; cfg.tracks.push(nt); });
         sel.group = ng.id; changed(); closeInsp(); renderSide(); renderMain(); warmAll();
       };
       confirmTap($("gDel"), "Tap again to delete it and its sounds", function () {
@@ -713,7 +758,7 @@
       '<div class="row"><button class="btn' + (queued[t.id] ? " qon" : "") + '" id="tQ">' + (queued[t.id] ? "Queued" : "Queue next") + '</button><button class="btn" id="tSolo">Preview</button></div>' +
       '<div class="fld"><span>Name</span><input type="text" id="tName" value="' + esc(t.name) + '"></div>' +
       '<div class="fld"><span>Group</span><select id="tGroup">' + groups + "</select></div>" +
-      '<div class="fld"><span>Color</span><div class="row"><input type="color" id="tCol" value="' + esc(tcolor(t)) + '"><button class="btn" id="tColReset">Use group color</button></div></div>' +
+      '<div class="fld"><span>Color</span><div class="row"><input type="color" id="tCol" value="' + esc(tcolor(t)) + '"><button class="btn" id="tColReset">Auto color</button></div></div>' +
       "<h4>Sound</h4>" +
       '<div class="fld"><span>File name</span><input type="text" id="tFile" value="' + esc(t.file) + '" spellcheck="false"></div>' +
       '<div class="fld"><span>Dropbox link</span><input type="text" id="tUrl" value="' + esc(t.url || "") + '" placeholder="Optional" spellcheck="false"></div>' +
@@ -766,7 +811,7 @@
       });
       el.addEventListener("change", relane);
     });
-    $("tDup").onclick = function () { var nt = clone(t); nt.id = uid(); nt.name = t.name + " copy"; cfg.tracks.splice(cfg.tracks.indexOf(t) + 1, 0, nt); changed(); renderMain(); renderSide(); openTrack(nt); warmAll(); };
+    $("tDup").onclick = function () { var nt = clone(t); nt.id = uid(); nt.color = ""; delete nt.autoColor; nt.name = t.name + " copy"; cfg.tracks.splice(cfg.tracks.indexOf(t) + 1, 0, nt); changed(); renderMain(); renderSide(); openTrack(nt); warmAll(); };
     confirmTap($("tDel"), "Tap again to delete", function () { if (live[t.id] && ctx) { stopTrack(t.id, ctx.currentTime, 0.3); } cfg.tracks.splice(cfg.tracks.indexOf(t), 1); delete queued[t.id]; changed(); closeInsp(); renderMain(); renderSide(); });
   }
   /* Preview one sound by itself, outside the engine. */
