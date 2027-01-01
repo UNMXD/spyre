@@ -766,7 +766,7 @@
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") { closeInsp(); closeSheet(); }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveProject(); }
-    if (e.code === "Space" && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); $("play").click(); }
+    if (!document.body.classList.contains("studio-mode") && e.code === "Space" && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); $("play").click(); }
   });
   function num(id, v, step, min, max) { return '<input type="number" id="' + id + '" value="' + esc(v) + '"' + (step ? ' step="' + step + '"' : "") + (min != null ? ' min="' + min + '"' : "") + (max != null ? ' max="' + max + '"' : "") + ">"; }
   function slider(id, v, min, max, unit, step) { return '<div class="slider"><input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + (step || 1) + '" value="' + v + '"><output id="' + id + 'Out">' + v + (unit || "") + "</output></div>"; }
@@ -1096,13 +1096,15 @@
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
   function loadProject(p, handle) {
+    if (window.reactStudio && !window.reactStudio.canSwitchProject()) { toast("Stop recording before opening a project"); return; }
     if (!validProject(p)) { toast("That file isn't a REACT project"); return; }
+    if (window.reactStudio) { window.reactStudio.beforeProjectChange(); }
     if (playing) { stop(); }
     project = p; fileHandle = handle || null; useActive();
     try { localStorage.setItem(KEY, JSON.stringify(project)); } catch (e) {}
     dirty = false; $("saveBtn").classList.remove("dirty");
     sel = { kind: "", group: (cfg.groups[0] || {}).id }; peaks = {}; bufs = {}; buses = {}; waveCache = {}; warmQueue = null;
-    closeInsp(); closeSheet(); renderAll(); warmAll(); toast("Opened " + project.name);
+    closeInsp(); closeSheet(); renderAll(); warmAll(); toast("Opened " + project.name); if (window.reactStudio) { window.reactStudio.projectChanged(); }
   }
   $("openBtn").onclick = function () {
     if (window.showOpenFilePicker) {
@@ -1134,5 +1136,26 @@
   function renderAll() { paintProject(); document.title = project.name + " · REACT"; renderSide(); renderMain(); paintAll(); paintSources(); if (window.innerWidth > 1000 && G(sel.group)) { openGroup(G(sel.group)); } }
   sel.group = (cfg.groups[0] || {}).id;
   closeInsp(); renderAll(); drawSpectrum(); setStatus("Ready");
+  window.reactBridge = {
+    project: function () { return project; },
+    changed: changed, toast: toast,
+    context: function () { ensureCtx(); if (ctx.state === "suspended") { ctx.resume(); } return { ctx: ctx, master: masterG }; },
+    stopScore: function () { if (playing) { stop(); } if (pv) { try { pv.stop(); } catch(e) {} pv = null; } },
+    master: function (v) { if(v !== undefined) { $("master").value = v * 100; $("master").dispatchEvent(new Event("input")); } return +$("master").value / 100; },
+    fragments: function () { return cfg.tracks.map(function(t){return {id:t.id,name:t.name,file:t.file,color:t.color};}); },
+    importFragment: function(id) { var t = byId(id); return t ? fetchBytes(t) : Promise.resolve(null); },
+    put: function(key,blob) { return dbReady.then(function(){return dbPut("audio",key,blob);}); },
+    get: function(key) { return dbReady.then(function(){return dbGet("audio",key);}); },
+    toScore: function(name,key,blob,settings) {
+      var file=key+"-"+name.replace(/[^a-zA-Z0-9._ -]/g,"_");
+      var k="file:"+fileKey(file);
+      return dbReady.then(function(){return dbPut("audio",k,blob);}).then(function(ok){
+        if(!ok) throw Error("Could not store sound");
+        idbNames[k]=true; var g=cfg.groups.find(function(x){return !x.free;})||cfg.groups[0];
+        if(!g) throw Error("Create a React group first");
+        var t=newTrack(name,file,g.id); cfg.tracks.push(t); changed(); renderAll(); warmAll(); return t.id;
+      });
+    }
+  };
   window.__ls = { get cfg() { return cfg; }, get live() { return live; }, setMove: setMove, get cur() { return cur; } };
 })();

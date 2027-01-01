@@ -38,3 +38,11 @@ Lean, verdict-first replies. Small targeted edits, back up first, git pull befor
 - Hook into Spyre: game sends move number + intensity to the engine.
 - Album playback app (listen-only mode).
 - Live audio not yet confirmed on Bobby's phone/PC for the new version.
+
+## Studio workspace (first DAW build)
+- Session: audio track columns, clip slots, scene launches, quantized playback, mute/solo/arm, pan, gain and signal meters. Capture timeline writes clip launch intervals as arrangement regions.
+- Arrangement: beat-based 4/4 timeline, selectable regions, editable positions/lengths, WAV mix export (up to 10 minutes). One voice per track in the timeline. Workspace changes stop playback.
+- Recording: browser audio input selection, 16-bit PCM WAV via AudioWorklet where supported, MediaRecorder fallback. Monitoring is deliberately off to prevent feedback. Browser/OS expose the available input channels; multichannel interface routing and recorded latency compensation are not implemented.
+- Clip editor: trim points, speed, reverse, transpose, optional source BPM varispeed, loop, subtle pitch/level drift, air filter movement and tail filter. Lock reuses the last modulation seed; Bounce copy renders a separate WAV. Web MIDI note triggering of the selected clip supports velocity-dependent gain and brightness, with a 12-voice cap. No MIDI sequencing yet.
+- Shared project JSON includes Studio clip placements/parameters. Audio bytes stay in browser IndexedDB; export recordings/source audio and project separately for backup. The React fragment library imports from the existing score. To React adds the untouched source into the current score (studio settings do not transfer yet).
+- Planned: full mixer sends/inserts, MIDI clips/piano roll, latency compensation and multi-input recording, reusable device racks/macros, real-time vocal doubling, editable freeze state and time-stretch. This first version is not a full DAW replacement.

@@ -7,7 +7,8 @@
 <meta name="theme-color" content="#201d21">
 <link rel="icon" type="image/svg+xml" href="react-mark.svg?v=4">
 <link rel="preload" href="fonts/space-grotesk-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="studio.css?v=1">
 </head>
 <body>
 <div class="app">
@@ -17,6 +18,9 @@
     <span class="header-divider"></span>
     <div class="proj"><input id="projName" aria-label="Project name" spellcheck="false"></div>
     <label class="chip preset-chip" title="Presets in this project"><span class="mono">PRESET</span><select id="preset" aria-label="Preset"></select></label>
+    <nav class="mode-tabs" aria-label="Workspace">
+      <button data-mode="session">Session</button><button data-mode="arrangement">Arrangement</button><button data-mode="react">React</button>
+    </nav>
     <div class="spacer"></div>
     <button class="chip" id="srcChip"><span class="led" id="srcLed"></span><span id="srcText">Sounds</span></button>
     <button class="chip" id="openBtn">Open</button>
@@ -24,6 +28,7 @@
     <button class="chip" id="menuBtn" aria-label="More">⋯</button>
   </header>
 
+  <div id="studio" hidden></div>
   <section class="console" aria-label="Transport">
     <div class="transport">
       <div class="playwrap">
@@ -80,6 +85,7 @@
 <input type="file" id="folderInput" webkitdirectory multiple hidden>
 <input type="file" id="addFiles" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aif,.aiff,.flac" multiple hidden>
 
-<script src="app.js?v=7"></script>
+<script src="app.js?v=11"></script>
+<script src="studio.js?v=1"></script>
 </body>
 </html>
