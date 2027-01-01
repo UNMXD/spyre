@@ -66,3 +66,27 @@
 .st-status{flex:1;min-width:100px;color:#b6a4b1;font-size:11px}
 @media(max-width:850px){.st-work{grid-template-columns:135px minmax(0,1fr)}.st-inspector{grid-template-columns:1fr;max-height:40vh}.mode-tabs button{padding:5px 8px}}
 @media(max-width:540px){.st-work{grid-template-columns:1fr}.st-lib{display:none}.st-inspector .st-props{grid-template-columns:repeat(2,1fr)}}
+.env-editor{min-width:0;background:#262228;border:1px solid #493e46;border-radius:4px;padding:7px;color:#d5c8d1}
+.env-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:5px}
+.env-controls select{max-width:100%;background:#1c191e;border:1px solid #50434b;border-radius:3px;padding:4px;color:#f1e4eb;font:inherit}
+.env-controls label{display:flex;align-items:center;gap:3px;white-space:nowrap}
+.env-controls input{accent-color:#ff916b}
+.env-controls button{background:#342e34;border:1px solid #4a4048;border-radius:3px;padding:3px 6px;font-size:11px}
+.env-controls output{font:11px var(--mono);color:#ffb08f}
+.env-editor canvas{width:100%;height:90px;display:block;touch-action:none;cursor:crosshair}
+.env-axis{display:flex;justify-content:space-between;font:10px var(--mono);color:#b6a5af}
+.env-hint{font-size:10px;color:#b6a5af;margin-top:4px}
+.lane .lane-env{grid-column:1/-1;width:100%;padding:2px 0 8px;cursor:default}
+.lane .env-toggle{font:10px var(--mono);padding:1px 5px;margin-left:6px;background:#2b272d;border:1px solid #564650;border-radius:3px;color:#e9c3d6}
+.lane:has(.lane-env:not([hidden])){height:auto;min-height:65px;align-content:start}
+.st-inspector:has(#stEnvelope){max-height:45vh}
+.st-region .region-curve{height:22px;display:block;width:100%}
+.st-slot .env-mini{width:32px;min-height:24px;font-size:10px}
+.mode-tabs button.drag-target{outline:2px dashed #ffaf80}
+.st-note-editor{display:grid;grid-template-columns:45px repeat(16,minmax(13px,1fr));gap:2px;overflow:auto;max-height:190px}
+#studio .st-note-editor button{min-height:18px;padding:1px;border-radius:1px;font-size:9px}
+#studio .st-note-editor button.on{background:#acbdf9;color:#201b22}
+.st-automation-lane{background:#1f1c21;padding:4px 0;overflow:hidden}
+.st-automation-lane .env-editor{border-color:#795562}
+.lane .tn .env-toggle{flex:none}
+.st-slot .st-clip-name{min-width:0}

@@ -4,6 +4,7 @@
    browser, or the bundled Spyre demo stems. */
 (function () {
   "use strict";
+  var E = window.ReactEnvelopes, expandedEnv = new Set();
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function chanceRoll() { return Math.random() * 100; }
@@ -344,14 +345,15 @@
   function startTrack(t, at, offset, fadeIn, sourceOffset) {
     var b = bufs[t.id]; if (!b) { return; }
     var settings=playbackSettings(t,move(),activeClock), bu = bus(t), src = ctx.createBufferSource(), g = ctx.createGain();
-    src.buffer = audioFor(b,settings.reverse); src.playbackRate.value=settings.rate; g.connect(bu.input);
+    src.buffer = audioFor(b,settings.reverse); src.playbackRate.value=settings.rate;
     var modulation=attachModulation(t,src,g,at);if(modulation.active&&!fadeIn){fadeIn=.02;}
     var v = Math.max(0, +t.vol);
     if (fadeIn) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + fadeIn); } else { g.gain.setValueAtTime(v, at); }
     var off = sourceOffset == null ? ((Math.max(0,offset || 0)*settings.rate)%b.duration) : Math.max(0,Math.min(b.duration-1/b.sampleRate,sourceOffset));
+    var envelope=E.apply(ctx,t,project,src,g,bu.input,at,(b.duration-off)/settings.rate,{offset:off/b.duration,reverse:settings.reverse});
     src.start(at, off);
     var rec = { src: src, g: g, at:at,offset:off,rate:settings.rate,reverse:settings.reverse };
-    src.onended = function () { modulation.dispose();try{src.disconnect();g.disconnect();}catch(e){} if (live[t.id] === rec) { delete live[t.id]; paintState(); } };
+    src.onended = function () { envelope.dispose(); modulation.dispose();try{src.disconnect();g.disconnect();}catch(e){} if (live[t.id] === rec) { delete live[t.id]; paintState(); } };
     live[t.id] = rec;
   }
   function stopTrack(id, at, fade) {
@@ -389,6 +391,7 @@
   function glide(p, v, at, sec) { try { p.cancelScheduledValues(at); p.setValueAtTime(p.value, at); p.linearRampToValueAtTime(v, at + sec); } catch (e) {} }
 
   /* The loop line: pick the group, then roll every track. */
+  function entryChance(t,phase) { return t.chance * E.value(E.data(t,project),"entry",phase)/100; }
   function planLoop(at) {
     var g = pickGroup();
     if (!g) { logLine("No group has sounds yet. Add some to start."); nextAt = at + 2; return; }
@@ -408,15 +411,15 @@
     loopLen = baseLen / activeClock.factor; loopStart = at; nextAt = at + loopLen; lastQ = 0;
     var on = [], off = [];
     tracksOf(g.id).forEach(function (t) {
-      var roll = chanceRoll(), forced = !!queued[t.id], hit = forced || (eligibleTrack(t) && roll < t.chance);
+      var roll = chanceRoll(), forced = !!queued[t.id], hit = forced || (eligibleTrack(t) && roll < entryChance(t,0));
       wasIn[t.id] = eligibleTrack(t); delete queued[t.id];
       if (live[t.id]) { stopTrack(t.id, at, 0.02); }
-      if (hit && bufs[t.id]) { startTrack(t, at, 0, 0); var fx = rollFx(t, at); on.push(esc(t.name) + (forced ? " (queued)" : t.chance < 100 ? " (" + rollLabel(roll) + "&lt;" + t.chance + ")" : "") + (fx.length ? " +" + fx.join(", ") : "")); }
-      else if (eligibleTrack(t)) { off.push(esc(t.name) + " (" + rollLabel(roll) + "&ge;" + t.chance + ")"); }
+      if (hit && bufs[t.id]) { startTrack(t, at, 0, 0); var fx = rollFx(t, at); on.push(esc(t.name) + (forced ? " (queued)" : entryChance(t,0) < 100 ? " (" + rollLabel(roll) + "&lt;" + Math.round(entryChance(t,0)*100)/100 + ")" : "") + (fx.length ? " +" + fx.join(", ") : "")); }
+      else if (eligibleTrack(t)) { off.push(esc(t.name) + " (" + rollLabel(roll) + "&ge;" + Math.round(entryChance(t,0)*100)/100 + ")"); }
     });
     tracksOf("free").forEach(function (t) {
       var roll = chanceRoll(), fq = !!queued[t.id]; delete queued[t.id];
-      if ((fq || (eligibleTrack(t) && roll < t.chance)) && !live[t.id] && bufs[t.id]) { startTrack(t, at, 0, 0); rollFx(t, at); on.push("&#9733; " + esc(t.name) + (fq ? " (queued)" : "")); }
+      if ((fq || (eligibleTrack(t) && roll < entryChance(t,0))) && !live[t.id] && bufs[t.id]) { startTrack(t, at, 0, 0); rollFx(t, at); on.push("&#9733; " + esc(t.name) + (fq ? " (queued)" : "")); }
     });
     syncTransforms(at);
     logLine((switched ? "Switched to " : "Loop: ") + "<b>" + esc(g.name) + "</b>, move " + move() + ", intensity " + intensity() +
@@ -437,9 +440,9 @@
     });
     tracksOf(g.id).forEach(function (t) {
       var ok = eligibleTrack(t);
-      if (ok && !wasIn[t.id] && !live[t.id] && bufs[t.id]) {
+      if (ok && (!wasIn[t.id] || E.active(E.data(t,project),"entry")) && !live[t.id] && bufs[t.id]) {
         var roll = chanceRoll();
-        if (roll < t.chance) { startTrack(t, at, Math.max(0,at - loopStart), 0.08); rollFx(t, at); logLine("<b>" + esc(t.name) + "</b> comes in on the beat (move " + move() + ")."); }
+        if (roll < entryChance(t, Math.max(0, Math.min(1,(at-loopStart)/loopLen)))) { startTrack(t, at, Math.max(0,at - loopStart), 0.08); rollFx(t, at); logLine("<b>" + esc(t.name) + "</b> comes in on the beat (move " + move() + ")."); }
       }
       if (!ok && live[t.id]) { stopTrack(t.id, at, 1.5); logLine("<b>" + esc(t.name) + "</b> fades out."); }
       wasIn[t.id] = ok;
@@ -723,16 +726,19 @@
       var src = sourceOf(t), fx = Object.keys(FX_KINDS).filter(function (k) { return t.fx && t.fx[k] && t.fx[k].on; });
       var pb=playbackConfig(t),mod=modulationConfig(t), rule = [rangeText(t.minMove, t.maxMove, "Move"), rangeText(t.minInt, t.maxInt, "Int"),pb.sourceBpm?pb.sourceBpm+" BPM":"",pb.rate!==1?pb.rate+"×":"",pb.reverse?"Reverse":"",pb.late?"Playback changes at "+pb.lateMove:"",mod.pitchOn?"Pitch LFO":"",mod.volumeOn?"Vol LFO":"", (t.tags || []).join(" · "), fx.map(function (k) { return FX_KINDS[k]; }).join(", "), src].filter(Boolean).join(" · ");
       h += '<div class="lane track-grid' + (src === "Missing" ? " missing" : "") + (sel.kind === "track" && sel.id === t.id ? " sel" : "") + '" data-t="' + esc(t.id) + '" style="--tc:' + esc(tcolor(t)) + '">' +
-        '<span class="edge"></span><div class="info"><div class="tn"><span class="led"></span>' + esc(t.name) + '</div><div class="rule" title="' + esc(rule) + '">' + esc(rule) + '</div></div>' +
+        '<span class="edge"></span><div class="info"><div class="tn"><span class="led"></span>' + esc(t.name) + '<button class="env-toggle" title="Draw sample automation" data-env="'+esc(t.id)+'">ENV</button></div><div class="rule" title="' + esc(rule) + '">' + esc(rule) + '</div></div>' +
         '<canvas class="scope"></canvas><span class="metric ' + (t.chance === 100 ? "always" : t.chance <= 15 ? "rare" : "") + '">' + esc(t.chance) + '%</span><span class="metric">' + Math.round(t.vol * 100) + '%</span>' +
-        '<button class="qbtn' + (queued[t.id] ? " on" : "") + '" data-q="' + esc(t.id) + '">' + (queued[t.id] ? "Queued" : "Queue") + "</button></div>";
+        '<button class="qbtn' + (queued[t.id] ? " on" : "") + '" data-q="' + esc(t.id) + '">' + (queued[t.id] ? "Queued" : "Queue") + "</button>" + '<div class="lane-env"'+(expandedEnv.has(t.id)?"":" hidden")+'></div></div>';
     });
     h += '<div class="empty" id="noMatches" hidden>No matching fragments.</div>';
     $("main").innerHTML = h;
     $("trackSearch").oninput = function () { trackSearch = this.value; applyTrackSearch(); };
     $("main").querySelectorAll(".lane").forEach(function (el) {
-      el.onclick = function (e) { if (e.target.closest(".qbtn")) { return; } openTrack(byId(el.dataset.t)); };
-      drawWave(byId(el.dataset.t));
+      el.onclick = function (e) { if (e.target.closest(".qbtn,.env-toggle,.lane-env")) { return; } openTrack(byId(el.dataset.t)); };
+      var t=byId(el.dataset.t), panel=el.querySelector('.lane-env'), toggle=el.querySelector('.env-toggle');
+      if(toggle&&panel){var mount=function(){E.mount(panel,t,project,changed,{entry:true,peaks:function(){return peaks[t.id]}})};toggle.onclick=function(e){e.stopPropagation();panel.hidden=!panel.hidden;if(panel.hidden)expandedEnv.delete(t.id);else{expandedEnv.add(t.id);mount()}};if(!panel.hidden)mount();}
+      var info=el.querySelector('.info');if(info){info.draggable=true;info.ondragstart=function(e){e.dataTransfer.setData('application/x-react-fragment',t.id);e.dataTransfer.effectAllowed='copy'};}
+      drawWave(t);
     });
     $("main").querySelectorAll(".qbtn").forEach(function (b) { b.onclick = function () { queueTrack(byId(b.dataset.q)); }; });
     if ($("qGroup")) { $("qGroup").onclick = function () { queueGroup(g); }; }
@@ -864,7 +870,7 @@
       '<div class="fld"><span>Moves</span><div class="pair">' + num("tMin", t.minMove, 1, 0) + " to " + num("tMax", t.maxMove, 1, 0) + "</div></div>" +
       '<div class="fld"><span>Intensity</span><div class="pair">' + num("tIMin", t.minInt, 1, 0, 100) + " to " + num("tIMax", t.maxInt, 1, 0, 100) + "</div></div>" +
       '<div class="fld"><span>Tags</span><div class="tagedit" id="tTags"></div></div>' +
-      "<h4>Modulation</h4>" +
+      '<h4>Sample automation</h4><div id="trackEnvelope"></div>' + "<h4>Modulation</h4>" +
       '<div class="fx"><div class="h"><span>Pitch LFO</span><label class="switch"><input type="checkbox" id="modPitchOn" aria-label="Enable pitch LFO"'+(mod.pitchOn?" checked":"")+'><span></span></label></div>'+
       '<div class="fld"><span>Waveform</span><select id="modPitchType" aria-label="Pitch LFO waveform">'+lfoOptions(mod.pitchType)+'</select></div>'+
       '<div class="fld"><span>Depth</span><div class="pair">'+num("modPitchDepth",mod.pitchDepth,0.1,0,100)+' ± cents</div></div>'+
@@ -891,6 +897,7 @@
     var relane = function () { renderMain(); document.querySelectorAll(".lane").forEach(function (x) { x.classList.toggle("sel", x.dataset.t === t.id); }); };
     $("tQ").onclick = function () { queueTrack(t); this.classList.toggle("qon", !!queued[t.id]); this.textContent = queued[t.id] ? "Queued" : "Queue next"; };
     $("tSolo").onclick = function () { preview(t, this); };
+    E.mount($("trackEnvelope"),t,project,changed,{entry:true,peaks:function(){return peaks[t.id]}});
     function saveModulation(){
       t.modulation=modulationConfig({modulation:{pitchOn:$("modPitchOn").checked,pitchType:$("modPitchType").value,pitchDepth:$("modPitchDepth").value,pitchPeriod:$("modPitchPeriod").value,volumeOn:$("modVolumeOn").checked,volumeType:$("modVolumeType").value,volumeDepth:$("modVolumeDepth").value,volumePeriod:$("modVolumePeriod").value,randomPhase:$("modRandomPhase").checked,periodVariance:$("modPeriodVariance").value}});
       $("modPitchDepth").value=t.modulation.pitchDepth;$("modPitchPeriod").value=t.modulation.pitchPeriod;$("modVolumeDepth").value=t.modulation.volumeDepth;$("modVolumePeriod").value=t.modulation.volumePeriod;$("modPeriodVariance").value=t.modulation.periodVariance;
@@ -913,7 +920,7 @@
         if(sel.kind==="track"&&sel.id===key&&$("tSourceBpm")){$("tSourceBpm").value=bpm;savePlayback();toast("Estimated source tempo: "+bpm+" BPM");}};
       if(work){estimate(work);}else{load(t).then(function(b){if(b){estimate(b.duration);}else{toast("Couldn't measure the audio duration.");}});}
     };
-    bindNum("tName", t, "name", function () { $("insp").querySelector("h3").textContent = t.name; var n = document.querySelector('.lane[data-t="' + t.id + '"] .tn'); if (n) { n.innerHTML = '<span class="led"></span>' + esc(t.name); } });
+    bindNum("tName", t, "name", function () { $("insp").querySelector("h3").textContent = t.name; var n = document.querySelector('.lane[data-t="' + t.id + '"] .tn'); if (n) { relane(); } });
     $("tGroup").onchange = function () { if (live[t.id] && ctx) { stopTrack(t.id, ctx.currentTime, 0.3); } t.group = this.value; changed(); renderSide(); renderMain(); };
     $("tCol").addEventListener("input", function () { t.color = this.value; changed(); relane(); });
     $("tColReset").onclick = function () { t.color = ""; changed(); $("tCol").value = tcolor(t); relane(); };
@@ -952,8 +959,8 @@
       if (!b) { btn.textContent = "Preview"; toast("That sound didn't load"); return; }
       var group=G(t.group), clock=group===cur&&activeClock?activeClock:group&&!group.free?clockFor(group,groupLen(group),tempoDelta()):null;
       var settings=playbackSettings(t,move(),clock);
-      var s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = t.vol; s.buffer = audioFor(b,settings.reverse); s.playbackRate.value=settings.rate; g.connect(masterG); var at=ctx.currentTime+.02,modulation=attachModulation(t,s,g,at);s.start(at);
-      pv = s; btn.textContent = "Stop preview"; s.onended = function () { modulation.dispose();try{s.disconnect();g.disconnect();}catch(e){} if (pv === s) { pv = null; btn.textContent = "Preview"; } };
+      var s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = t.vol; s.buffer = audioFor(b,settings.reverse); s.playbackRate.value=settings.rate; var at=ctx.currentTime+.02,modulation=attachModulation(t,s,g,at),envelope=E.apply(ctx,t,project,s,g,masterG,at,b.duration/settings.rate,{reverse:settings.reverse});s.start(at);
+      pv = s; btn.textContent = "Stop preview"; s.onended = function () { envelope.dispose(); modulation.dispose();try{s.disconnect();g.disconnect();}catch(e){} if (pv === s) { pv = null; btn.textContent = "Preview"; } };
     });
   }
 
@@ -1142,8 +1149,9 @@
     context: function () { ensureCtx(); if (ctx.state === "suspended") { ctx.resume(); } return { ctx: ctx, master: masterG }; },
     stopScore: function () { if (playing) { stop(); } if (pv) { try { pv.stop(); } catch(e) {} pv = null; } },
     master: function (v) { if(v !== undefined) { $("master").value = v * 100; $("master").dispatchEvent(new Event("input")); } return +$("master").value / 100; },
-    fragments: function () { return cfg.tracks.map(function(t){return {id:t.id,name:t.name,file:t.file,color:t.color};}); },
-    importFragment: function(id) { var t = byId(id); return t ? fetchBytes(t) : Promise.resolve(null); },
+    fragments: function () { return cfg.tracks.map(function(t){return {id:t.id,name:t.name,file:t.file,color:t.color,envelopeId:t.envelopeId};}); },
+    importFragment: function(id) { var t = byId(id); if(t){E.data(t,project,true);changed();} return t ? fetchBytes(t) : Promise.resolve(null); },
+    fragmentInfo: function(id) { var t=byId(id); return t?{id:t.id,name:t.name,envelopeId:t.envelopeId}:null; },
     put: function(key,blob) { return dbReady.then(function(){return dbPut("audio",key,blob);}); },
     get: function(key) { return dbReady.then(function(){return dbGet("audio",key);}); },
     toScore: function(name,key,blob,settings) {
@@ -1151,9 +1159,9 @@
       var k="file:"+fileKey(file);
       return dbReady.then(function(){return dbPut("audio",k,blob);}).then(function(ok){
         if(!ok) throw Error("Could not store sound");
-        idbNames[k]=true; var g=cfg.groups.find(function(x){return !x.free;})||cfg.groups[0];
+        idbNames[k]=true; var g=G(sel.group)||cfg.groups.find(function(x){return !x.free;})||cfg.groups[0];
         if(!g) throw Error("Create a React group first");
-        var t=newTrack(name,file,g.id); cfg.tracks.push(t); changed(); renderAll(); warmAll(); return t.id;
+        var t=newTrack(name,file,g.id); if(settings&&settings.envelopeId)t.envelopeId=settings.envelopeId; cfg.tracks.push(t); changed(); renderAll(); warmAll(); return t.id;
       });
     }
   };

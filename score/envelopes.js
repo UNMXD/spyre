@@ -1,0 +1,39 @@
+/* Shared sample automation: curves are stored once per sample identity in the project. */
+(function(){
+'use strict';
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,Number.isFinite(+x)?+x:a));
+const defs={volume:{label:'Volume',base:100,max:150,color:'#a6f5be'},reverb:{label:'Reverb send',base:0,max:100,color:'#ff9dd2'},humanize:{label:'Humanize',base:0,max:100,color:'#ffc184'},chance:{label:'Variation chance',base:100,max:100,color:'#d1b9ff'},pitch:{label:'Pitch (cents)',base:50,max:100,color:'#83e5f5'},entry:{label:'Entry chance (group position)',base:100,max:100,color:'#f8ed8f'}};
+const id=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+function data(owner,project,create=false){if(!owner)return {};if(!owner.envelopeId&&!create)return {};if(!project.sampleEnvelopes){if(!create)return {};project.sampleEnvelopes={}}if(!owner.envelopeId)owner.envelopeId=id();if(!project.sampleEnvelopes[owner.envelopeId]&&create)project.sampleEnvelopes[owner.envelopeId]={};return project.sampleEnvelopes[owner.envelopeId]||{}}
+function active(d,k){return !!d[k]?.on&&Array.isArray(d[k].points)&&d[k].points.length>1}
+function value(d,k,x){const def=defs[k],a=d[k]?.points;if(!active(d,k))return def.base;x=clamp(x,0,1)*(a.length-1);const i=Math.min(a.length-2,Math.floor(x));return clamp(a[i]+(a[i+1]-a[i])*(x-i),0,def.max)}
+function mount(el,owner,project,save,opts={}){
+ if(!el||!owner)return;
+ let d=data(owner,project),k=opts.kind||owner._envKind||'volume',draw=false,last=null;const types=Object.keys(defs).filter(x=>opts.entry||x!=='entry');
+ if(!types.includes(k))k='volume';
+ el.classList.add('env-editor');el.innerHTML='<div class="env-controls"><select aria-label="Automation parameter">'+types.map(x=>'<option value="'+x+'">'+defs[x].label+'</option>').join('')+'</select><label><input type="checkbox" aria-label="Enable envelope"> On</label><button type="button" class="env-reset">Reset line</button><output></output></div><canvas role="img" aria-label="Draw automation curve from sample start to end" tabindex="0"></canvas><div class="env-axis"><span>Start</span><span>End</span></div><div class="env-hint"></div>';
+ const cv=el.querySelector('canvas'),select=el.querySelector('select'),check=el.querySelector('input'),out=el.querySelector('output'),hint=el.querySelector('.env-hint');select.value=k;
+ const hints={volume:'Relative gain across the sample.',reverb:'Additional reverb send; zero keeps the onset dry. Existing random FX remain independent.',humanize:'Regional pitch drift and subtle level motion.',chance:'Probability that the drawn humanize and reverb will apply at this position; audio itself is not cut.',pitch:'50 = 0 cents; bottom −50, top +50 cents.',entry:'Multiplier on the track’s base chance at group entry points (group start → end), not a sample gate.'};
+ function ensure(){d=data(owner,project,true);if(!d[k])d[k]={on:false,points:Array(65).fill(defs[k].base)};return d[k]}
+ function paint(){let def=defs[k],a=d[k]?.points||Array(65).fill(def.base);check.checked=!!d[k]?.on;hint.textContent=hints[k];const w=Math.max(120,cv.clientWidth||250),h=cv.clientHeight||90,scale=Math.min(2,devicePixelRatio||1);cv.width=w*scale;cv.height=h*scale;const g=cv.getContext('2d');g.scale(scale,scale);g.fillStyle='#1b181d';g.fillRect(0,0,w,h);g.strokeStyle='#40363e';g.lineWidth=1;for(let i=1;i<8;i++){g.beginPath();g.moveTo(w*i/8,0);g.lineTo(w*i/8,h);g.stroke()}for(let i=1;i<4;i++){g.beginPath();g.moveTo(0,h*i/4);g.lineTo(w,h*i/4);g.stroke()}const peaks=opts.peaks?.();if(peaks?.length&&k!=='entry'){g.fillStyle='#79677355';for(let i=0;i<peaks.length;i++){const y=Math.min(1,peaks[i])*h*.75;g.fillRect(i*w/peaks.length,(h-y)/2,Math.max(1,w/peaks.length),y)}}g.strokeStyle=def.color;g.globalAlpha=check.checked?1:.45;g.lineWidth=2;g.beginPath();a.forEach((v,i)=>{const x=i*w/(a.length-1),y=3+(1-clamp(v,0,def.max)/def.max)*(h-6);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.globalAlpha=1;cv.setAttribute('aria-label',def.label+' envelope, '+(check.checked?'enabled':'disabled')+'. Drag to draw; keyboard arrows adjust last point.')}
+ function edit(e){const box=cv.getBoundingClientRect(),def=defs[k],a=ensure();a.on=true;const i=Math.round(clamp((e.clientX-box.left)/box.width,0,1)*(a.points.length-1)),v=Math.round((1-clamp((e.clientY-box.top)/box.height,0,1))*def.max);if(last){let lo=Math.min(i,last.i),hi=Math.max(i,last.i);for(let x=lo;x<=hi;x++){a.points[x]=hi===lo?v:last.v+(v-last.v)*(x-last.i)/(i-last.i)}}else a.points[i]=v;last={i,v};out.textContent=(k==='pitch'?v-50:v)+(k==='pitch'?'¢':'%');paint()}
+ cv.onpointerdown=e=>{e.preventDefault();e.stopPropagation();cv.setPointerCapture(e.pointerId);draw=true;last=null;edit(e)};cv.onpointermove=e=>{if(draw)edit(e)};cv.onpointerup=cv.onpointercancel=e=>{if(draw){draw=false;last=null;save()}};cv.onkeydown=e=>{if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();e.stopPropagation();let a=ensure();let i=+(cv.dataset.index||0);if(e.key==='ArrowLeft'||e.key==='ArrowRight')i=clamp(i+(e.key==='ArrowRight'?1:-1),0,a.points.length-1);else{a.on=true;a.points[i]=clamp(a.points[i]+(e.key==='ArrowUp'?5:-5),0,defs[k].max);save()}cv.dataset.index=i;out.textContent=Math.round(a.points[i])+'% · '+Math.round(i*100/(a.points.length-1))+'% time';paint()};
+ select.onchange=()=>{k=select.value;out.textContent='';paint()};check.onchange=()=>{ensure().on=check.checked;save();paint()};el.querySelector('.env-reset').onclick=()=>{ensure().points=Array(65).fill(defs[k].base);save();paint()};el.addEventListener('click',e=>e.stopPropagation());paint();
+}
+const irs=new WeakMap();
+function ir(ctx){if(irs.has(ctx))return irs.get(ctx);const len=Math.round(ctx.sampleRate*1.6),b=ctx.createBuffer(2,len,ctx.sampleRate);let seed=123456;for(let j=0;j<2;j++){let a=b.getChannelData(j);for(let i=0;i<len;i++){seed=(Math.imul(1664525,seed)+1013904223)>>>0;a[i]=(seed/4294967296*2-1)*Math.pow(1-i/len,3)}}irs.set(ctx,b);return b}
+function apply(ctx,owner,project,source,output,destination,at,seconds,opts={}){
+ const d=data(owner,project);if(!Object.keys(d).some(k=>k!=='entry'&&active(d,k))){output.connect(destination);return {dispose(){}}}
+ const nodes=[],gain=ctx.createGain();output.connect(gain);gain.connect(destination);nodes.push(gain);
+ const rand=opts.seed??Math.random(), chance=x=>rand*100<value(d,'chance',x)?1:0;
+ const human=active(d,'humanize'),volume=active(d,'volume'),pitch=active(d,'pitch'),wet=active(d,'reverb');
+ const span=Math.max(.005,seconds),start=clamp(opts.offset||0,0,1),repeat=!!opts.loop,limit=Math.max(span,Math.min(600,opts.limit||span)),phase=rand*Math.PI*2;
+ function curve(param,fn){const cycles=repeat?Math.min(256,Math.ceil(limit/span)):1;const count=Math.min(16385,Math.max(65,cycles*65));const a=new Float32Array(count);const total=repeat?Math.min(limit,cycles*span):span;for(let i=0;i<count;i++){let elapsed=i/(count-1)*total,x=repeat?(start+elapsed/span)%1:start+(1-start)*(i/(count-1));if(opts.reverse)x=1-x;a[i]=fn(x,elapsed)}param.setValueCurveAtTime(a,at,Math.max(.005,total));}
+ curve(gain.gain,(x,t)=>Math.max(0,(volume?value(d,'volume',x)/100:1)*(1+(human?value(d,'humanize',x)/100*.06*Math.sin(phase+t*2.1)*chance(x):0))));
+ if(human||pitch)curve(source.detune,(x,t)=>(pitch?value(d,'pitch',x)-50:0)+(human?value(d,'humanize',x)/100*12*Math.sin(phase+t*1.9)*chance(x):0));
+ let rev=null;
+ if(wet){let send=ctx.createGain();rev=ctx.createConvolver();rev.buffer=ir(ctx);gain.connect(send);send.connect(rev);rev.connect(destination);nodes.push(send,rev);curve(send.gain,x=>value(d,'reverb',x)/100*(.5+.5*rand)*chance(x))}
+ return {dispose(){if(rev&&!(ctx instanceof (window.OfflineAudioContext||Function))){setTimeout(()=>nodes.forEach(n=>{try{n.disconnect()}catch{}}),1750)}else if(!rev)nodes.forEach(n=>{try{n.disconnect()}catch{}})}};
+}
+window.ReactEnvelopes={defs,data,active,value,mount,apply};
+})();
