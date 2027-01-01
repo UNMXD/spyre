@@ -162,3 +162,5 @@ input[type=checkbox]{accent-color:var(--accent)}
 .lane.playing .tn .led{background:var(--tc);opacity:1;box-shadow:0 0 0 2px color-mix(in srgb,var(--tc),transparent 65%)}
 .lane.playing{background:color-mix(in srgb,var(--tc) 11%,#282828)}
 .lane.sel{box-shadow:inset 3px 0 var(--tc);background:color-mix(in srgb,var(--tc) 12%,#282828)}
+
+.tempo-adjust{margin-bottom:3px;white-space:nowrap}.tempo-adjust>span:last-child{font:10px var(--mono);color:var(--dim)}.tempo-adjust input{width:54px;border:1px solid var(--line);background:var(--void);color:var(--ink);font:12px var(--mono);padding:2px 3px;border-radius:2px}.fld .row input[type=checkbox]{flex:none}.fld .row{font-size:11px}.fld #tEstimateBpm{font-size:10px;flex:none;padding:3px 6px}

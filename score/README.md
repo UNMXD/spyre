@@ -8,7 +8,7 @@ Adaptive music engine and lab by Bobby (UNMXD). Built standalone first; later it
 
 ## Concepts
 - Project: JSON file (.livingscore.json) with presets; each preset = full setup of groups + tracks. Autosaves to localStorage "livingScore.project.v3". Save uses File System Access (save in place, Cmd/Ctrl+S) or downloads.
-- Groups: time sig / BPM labels, bars per loop, "sounds enter every N bars", plays-when move range + intensity range, weight. Special group id "free" = Over anything.
+- Groups: time signature and optional BPM-driven clock, bars per loop, "sounds enter every N bars", plays-when move range + intensity range, weight. Special group id "free" = Over anything.
 - Tracks: file name, optional Dropbox link, volume, chance % rolled each loop line, move/intensity ranges, color, tags, effects (reverb/echo/muffle, each with chance %, max wet %, fade-in seconds).
 - Engine: setInterval(100) scheduler, 1.5 s lead. Loop line picks the group (queued group first, else eligible groups by weight, wander % chance to switch) and rolls every track. Entry points between loop lines bring newly allowed tracks in on the beat and fade out ones no longer allowed. Queue any track (next entry point) or group (next loop line).
 - Sounds resolve in order: connected folder (File System Access, handle kept in IndexedDB; webkitdirectory fallback on Safari) → files dropped into the browser (IndexedDB) → Dropbox link (rewritten to dl.dropboxusercontent.com) → demo stems.
@@ -19,6 +19,12 @@ Matte graphite studio workspace, custom LIV wordmark, compact transport with mov
 
 ## Working with Bobby
 Lean, verdict-first replies. Small targeted edits, back up first, git pull before work, push, then tell him it's live. Bobby has a Mac and a PC. Testing: headless Chromium can't decode mp3, so test with ogg copies.
+
+## Playback and tempo
+- Global tempo delta adjusts each group's BPM on its next loop boundary. Existing audio-length groups retain their original timing when the delta is zero. New tempo-clock groups use BPM, time signature and bars.
+- Per-fragment source BPM can be entered or estimated from its known bar count, duration and group meter. Follow tempo matches the source to the group (varispeed changes pitch); speed and reverse can also be independently authored.
+- Optional later-in-game playback settings switch at a musical entry/loop boundary after a specified move. Reversal uses an in-memory copy, never modifies the original file.
+- Automatic pastel track colors persist independently of group colors and support manual overrides.
 
 ## Open ideas
 - Musical memory, cooldowns, harmonic compatibility, configurable transition fades and a tempo-aware clock.
