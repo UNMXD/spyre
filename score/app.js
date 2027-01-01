@@ -173,7 +173,7 @@
   var state = { move: 0, auto: false, autoSec: 20, autoAt: 0 };
   var ctx = null, masterG = null, analyser = null, reverb = null, delay = null, delayFb = null;
   var bufs = {}, loading = {}, peaks = {}, buses = {};
-  var playing = false, cur = null, loopStart = 0, loopLen = 0, nextAt = 0;
+  var playing = false, cur = null, loopStart = 0, loopLen = 0, nextAt = 0, playGeneration = 0;
   var live = {}, lastQ = -1, wasIn = {}, activeClock = null;
   var reverseCache = new WeakMap();
   var queued = {}, queuedGroup = null;
@@ -256,9 +256,9 @@
   function tempoDelta() { return Math.max(-60, Math.min(60, Number(cfg.tempoDelta) || 0)); }
   function clockFor(g, length, delta) {
     var base = g.clockMode === "tempo" && validBpm(g) ? validBpm(g) : (length > 0 ? Math.max(1, +g.bars || 1) * quarterBeats(g) * 60 / length : validBpm(g));
-    var target = base > 0 ? Math.max(20, Math.min(400, base + delta)) : 0;
-    if (!delta && base > 0) { target = base; }
-    return {base:base,target:target,factor:base > 0 ? target / base : 1};
+    var factor = base > 0 ? Math.max(.5,Math.min(2,(base+delta)/base)) : 1;
+    var target = base > 0 ? base*factor : 0;
+    return {base:base,target:target,factor:factor,syncTarget:g.clockMode==="tempo"&&validBpm(g)?target:0};
   }
   function tempoText(g, actualLen) {
     if (!g || g.free) { return "— BPM"; }
@@ -285,11 +285,12 @@
   function boundedRate(n, fallback) { n = Number(n); return Number.isFinite(n) && n >= .25 && n <= 4 ? n : fallback; }
   function playbackConfig(t) {
     var p = t.playback || {}, bpm = +p.sourceBpm, bars = +p.sourceBars;
-    return {rate:boundedRate(p.rate,1),reverse:!!p.reverse,follow:p.follow !== false,sourceBpm:bpm >= 20 && bpm <= 400 ? bpm : 0,sourceBars:bars > 0 && Number.isFinite(bars) ? bars : 0,late:!!p.late,lateMove:Math.max(0,Math.min(999,Number.isFinite(+p.lateMove) && p.lateMove != null ? Math.floor(+p.lateMove) : 20)),lateRate:boundedRate(p.lateRate,.5),lateReverse:!!p.lateReverse};
+    return {rate:boundedRate(p.rate,1),reverse:!!p.reverse,follow:p.syncSource === true,sourceBpm:bpm >= 20 && bpm <= 400 ? bpm : 0,sourceBars:bars > 0 && Number.isFinite(bars) ? bars : 0,late:!!p.late,lateMove:Math.max(0,Math.min(999,Number.isFinite(+p.lateMove) && p.lateMove != null ? Math.floor(+p.lateMove) : 20)),lateRate:boundedRate(p.lateRate,.5),lateReverse:!!p.lateReverse};
   }
   function playbackSettings(t,m,clock) {
     var p=playbackConfig(t), late=p.late && m>=p.lateMove, speed=late?p.lateRate:p.rate;
-    var factor=p.follow && clock ? (p.sourceBpm && clock.target ? clock.target/p.sourceBpm : clock.factor) : 1;
+    var factor=clock?clock.factor||1:1;
+    if(p.follow&&p.sourceBpm&&clock&&clock.syncTarget){factor=clock.syncTarget/p.sourceBpm;}
     return {rate:Math.max(.0625,Math.min(16,speed*factor)),reverse:late?p.lateReverse:p.reverse};
   }
   function audioFor(b,reverse) {
@@ -299,7 +300,7 @@
     for(var ch=0;ch<b.numberOfChannels;ch++){var from=b.getChannelData(ch),to=copy.getChannelData(ch);for(var i=0;i<from.length;i++){to[i]=from[from.length-1-i];}}
     reverseCache.set(b,copy); return copy;
   }
-  function sourcePosition(rec,b,at) { return Math.max(0,Math.min(b.duration,rec.offset + Math.max(0,at-rec.at)*rec.rate)); }
+  function sourcePosition(rec,b,at) { var pos=rec.offset+Math.max(0,at-rec.at)*rec.rate;return rec.loop&&b.duration>0?pos%b.duration:Math.max(0,Math.min(b.duration,pos)); }
   function originalPosition(rec,b,at) { var p=sourcePosition(rec,b,at);return rec.reverse ? b.duration-p : p; }
   /* Per-voice audio-rate modulation. LFO config is optional in legacy projects. */
   var LFO_TYPES = [["sine","Sine"],["triangle","Triangle"],["square","Square"],["sawUp","Rising saw"],["sawDown","Falling saw"],["drift","Smooth random"],["hold","Sample & hold"]];
@@ -345,14 +346,16 @@
   function startTrack(t, at, offset, fadeIn, sourceOffset) {
     var b = bufs[t.id]; if (!b) { return; }
     var settings=playbackSettings(t,move(),activeClock), bu = bus(t), src = ctx.createBufferSource(), g = ctx.createGain();
-    src.buffer = audioFor(D.granular(ctx,b,[...D.chain(t,project,"clip"),...D.chain(t,project,"track")],Math.random()),settings.reverse); src.playbackRate.value=settings.rate;
+    src.buffer = audioFor(D.granular(ctx,b,[...D.chain(t,project,"clip"),...D.chain(t,project,"track")],Math.random()),settings.reverse); src.playbackRate.value=settings.rate; src.loop=!!t.loop;
     var modulation=attachModulation(t,src,g,at);if(modulation.active&&!fadeIn){fadeIn=.02;}
     var v = Math.max(0, +t.vol);
     if (fadeIn) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + fadeIn); } else { g.gain.setValueAtTime(v, at); }
-    var off = sourceOffset == null ? ((Math.max(0,offset || 0)*settings.rate)%b.duration) : Math.max(0,Math.min(b.duration-1/b.sampleRate,sourceOffset));
-    var insert=ctx.createGain(),deviceFx=D.attach(ctx,insert,bu.entry,D.chain(t,project,"clip"));var envelope=E.apply(ctx,t,project,src,g,insert,at,(b.duration-off)/settings.rate,{offset:off/b.duration,reverse:settings.reverse});
+    var elapsed=Math.max(0,offset||0)*settings.rate;
+    if(!t.loop&&sourceOffset==null&&elapsed>=b.duration){modulation.dispose();try{src.disconnect();g.disconnect();}catch(e){}return;}
+    var off = sourceOffset == null ? (elapsed%b.duration) : Math.max(0,Math.min(b.duration-1/b.sampleRate,sourceOffset));
+    var insert=ctx.createGain(),deviceFx=D.attach(ctx,insert,bu.entry,D.chain(t,project,"clip"));var envelope=E.apply(ctx,t,project,src,g,insert,at,(src.loop?b.duration:b.duration-off)/settings.rate,{offset:off/b.duration,reverse:settings.reverse,loop:src.loop,limit:Math.max(0,nextAt-at)});
     src.start(at, off);
-    var rec = { src: src, g: g, at:at,offset:off,rate:settings.rate,reverse:settings.reverse };
+    var rec = { src: src, g: g, at:at,offset:off,rate:settings.rate,reverse:settings.reverse,loop:src.loop };
     src.onended = function () { setTimeout(function(){deviceFx.dispose()},5500);envelope.dispose(); modulation.dispose();try{src.disconnect();g.disconnect();}catch(e){} if (live[t.id] === rec) { delete live[t.id]; paintState(); } };
     live[t.id] = rec;
   }
@@ -455,7 +458,7 @@
     var now = ctx.currentTime;
     if (state.auto && Date.now() >= state.autoAt) { setMove(state.move + 1); state.autoAt = Date.now() + state.autoSec * 1000; }
     if (now >= nextAt - 6) { cfg.groups.filter(eligibleGroup).forEach(function (g) { tracksOf(g.id).forEach(function (t) { if (!bufs[t.id] && sourceOf(t) !== "Missing") { load(t); } }); }); }
-    if (now >= nextAt - (loopLen > 0 ? Math.min(1.5, Math.max(0.05, loopLen * 0.15)) : 0.1)) { planLoop(Math.max(nextAt, now + 0.1)); }
+    if(cur&&cfg.repeatScore===false){if(now>=nextAt){stop();return;}}else if (now >= nextAt - (loopLen > 0 ? Math.min(1.5, Math.max(0.05, loopLen * 0.15)) : 0.1)) { planLoop(Math.max(nextAt, now + 0.1)); }
     if (cur && loopLen) {
       var L = qLenOf(cur), qi = Math.floor((now + 0.3 - loopStart) / L.q);
       if (qi > lastQ && loopStart + qi * L.q < nextAt - 0.2) { lastQ = qi; quantPoint(loopStart + qi * L.q); }
@@ -480,16 +483,17 @@
     } catch (e) {}
   }
   function play() {
+    stopPreview();
     if (folder.needsPermission) { reconnectFolder(); }
     iosUnlock(); ensureCtx(); if (ctx.state === "suspended") { ctx.resume(); }
     var first = queuedGroup || pickGroup();
     if (!first) { toast("Add sounds to a group first"); return; }
-    playing = true; cur = null; nextAt = ctx.currentTime + 60; state.autoAt = Date.now() + state.autoSec * 1000;
+    var generation=++playGeneration; playing = true; cur = null; loopLen=0; nextAt = Infinity; state.autoAt = Date.now() + state.autoSec * 1000;
     setPlayUI(true);
     var list = tracksOf(first.id).concat(tracksOf("free")).filter(function (t) { return sourceOf(t) !== "Missing"; }), done = 0;
     setStatus("Loading " + first.name + " 0/" + list.length);
-    Promise.all(list.map(function (t) { return load(t).then(function (b) { done++; setStatus("Loading " + first.name + " " + done + "/" + list.length); return b; }); })).then(function (res) {
-      if (!playing) { return; }
+    Promise.all(list.map(function (t) { return load(t).then(function (b) { done++; if(generation===playGeneration&&playing)setStatus("Loading " + first.name + " " + done + "/" + list.length); return b; }); })).then(function (res) {
+      if (!playing || generation!==playGeneration) { return; }
       var bad = res.filter(function (b) { return !b; }).length;
       if (!queuedGroup) { queuedGroup = first; }
       nextAt = ctx.currentTime + 0.2;
@@ -498,7 +502,7 @@
     requestAnimationFrame(tick);
   }
   function stop() {
-    playing = false;
+    ++playGeneration; playing = false; stopPreview();
     if (ctx) { Object.keys(live).forEach(function (id) { stopTrack(id, ctx.currentTime, 0.4); }); }
     cur = null; activeClock = null; queued = {}; queuedGroup = null; setPlayUI(false); setStatus("Stopped"); paintAll();
   }
@@ -547,7 +551,9 @@
   $("master").oninput = function () { $("masterOut").textContent = this.value + "%"; if (masterG) { masterG.gain.setTargetAtTime(this.value / 100, ctx.currentTime, 0.05); } };
   $("wander").oninput = function () { $("wanderOut").textContent = this.value + "%"; };
   $("tempoDelta").onchange=function(){cfg.tempoDelta=Math.max(-60,Math.min(60,Number(this.value)||0));this.value=cfg.tempoDelta;changed();if(!playing){$("nowMeta").textContent=tempoText(G(sel.group),0);}else{logLine("Tempo offset "+(cfg.tempoDelta>=0?"+":"")+cfg.tempoDelta+" BPM applies at next loop.");}renderMain();};
-  $("play").onclick = function () { if (playing) { stop(); } else { play(); } };
+  $("play").onclick = function () { if (playing || pv) { stop(); } else { play(); } };
+  function paintLoop(){var on=cfg.repeatScore!==false,btn=$("scoreLoop");btn.classList.toggle("on",on);btn.setAttribute("aria-pressed",String(on));btn.title=on?"Loop score: continue adaptive playback":"Loop score: stop after current group cycle";}
+  $("scoreLoop").onclick=function(){cfg.repeatScore=cfg.repeatScore===false;changed();paintLoop();};
   function setPlayUI(on) {
     $("play").setAttribute("aria-label", on ? "Stop" : "Play");
     $("playIco").innerHTML = on ? '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>' : '<path d="M7 4.5v15l13-7.5z" fill="currentColor"/>';
@@ -721,7 +727,7 @@
       (g.free ? "" : '<button class="btn' + (queuedGroup === g ? " qon" : "") + '" id="qGroup">' + (queuedGroup === g ? "Queued" : "Queue group") + "</button>") +
       '<button class="btn" id="editGroup">Group settings</button><button class="btn cy" id="addSounds">+ Import</button></div></div>' +
       '<div class="track-toolbar"><input type="search" id="trackSearch" aria-label="Search fragments" placeholder="Search fragments" value="' + esc(trackSearch) + '"><span class="count" id="trackCount"></span></div>' +
-      '<div class="track-grid track-head"><span>FRAGMENT</span><span>WAVEFORM</span><span>CHANCE</span><span>LEVEL</span><span>PLAY</span></div>';
+      '<div class="track-grid track-head"><span>FRAGMENT</span><span>WAVEFORM</span><span>CHANCE</span><span>LEVEL</span><span>PLAY / QUEUE</span></div>';
     if (!list.length) { h += '<div class="empty">No sounds in this group yet. Import or drop audio files here.</div>'; }
     list.forEach(function (t) {
       var src = sourceOf(t), fx = Object.keys(FX_KINDS).filter(function (k) { return t.fx && t.fx[k] && t.fx[k].on; });
@@ -729,13 +735,13 @@
       h += '<div class="lane track-grid' + (src === "Missing" ? " missing" : "") + (sel.kind === "track" && sel.id === t.id ? " sel" : "") + '" data-t="' + esc(t.id) + '" style="--tc:' + esc(tcolor(t)) + '">' +
         '<span class="edge"></span><div class="info"><div class="tn"><span class="led"></span>' + esc(t.name) + '<button class="env-toggle" title="Draw sample automation" data-env="'+esc(t.id)+'">ENV</button></div><div class="rule" title="' + esc(rule) + '">' + esc(rule) + '</div></div>' +
         '<canvas class="scope"></canvas><span class="metric ' + (t.chance === 100 ? "always" : t.chance <= 15 ? "rare" : "") + '">' + esc(t.chance) + '%</span><span class="metric">' + Math.round(t.vol * 100) + '%</span>' +
-        '<button class="qbtn' + (queued[t.id] ? " on" : "") + '" data-q="' + esc(t.id) + '">' + (queued[t.id] ? "Queued" : "Queue") + "</button>" + '<div class="lane-env"'+(expandedEnv.has(t.id)?"":" hidden")+'></div></div>';
+        '<div class="lane-play"><button class="preview-btn" data-preview="'+esc(t.id)+'" title="Audition sample at its set speed" aria-label="Preview '+esc(t.name)+'">▶</button><button class="sample-loop'+(t.loop?' on':'')+'" data-loop="'+esc(t.id)+'" title="Repeat sample" aria-label="Loop '+esc(t.name)+'" aria-pressed="'+!!t.loop+'">↻</button><button class="qbtn' + (queued[t.id] ? " on" : "") + '" data-q="' + esc(t.id) + '">' + (queued[t.id] ? "Queued" : "Queue") + "</button></div>" + '<div class="lane-env"'+(expandedEnv.has(t.id)?"":" hidden")+'></div></div>';
     });
     h += '<div class="empty" id="noMatches" hidden>No matching fragments.</div>';
     $("main").innerHTML = h;
     $("trackSearch").oninput = function () { trackSearch = this.value; applyTrackSearch(); };
     $("main").querySelectorAll(".lane").forEach(function (el) {
-      el.onclick = function (e) { if (e.target.closest(".qbtn,.env-toggle,.lane-env")) { return; } openTrack(byId(el.dataset.t)); };
+      el.onclick = function (e) { if (e.target.closest(".qbtn,.env-toggle,.lane-env,.lane-play")) { return; } openTrack(byId(el.dataset.t)); };
       var t=byId(el.dataset.t), panel=el.querySelector('.lane-env'), toggle=el.querySelector('.env-toggle');
       if(toggle&&panel){var mount=function(){E.mount(panel,t,project,changed,{entry:true,peaks:function(){return peaks[t.id]}})};toggle.onclick=function(e){e.stopPropagation();panel.hidden=!panel.hidden;if(panel.hidden)expandedEnv.delete(t.id);else{expandedEnv.add(t.id);mount()}};if(!panel.hidden)mount();}
       el.ondragover=function(e){if(Array.from(e.dataTransfer.types).some(function(x){return x==="application/x-react-device"||x==="application/x-react-stack"})){e.preventDefault();e.stopPropagation();}};el.ondrop=function(e){var device=e.dataTransfer.getData("application/x-react-device"),stack=e.dataTransfer.getData("application/x-react-stack");if(!device&&!stack)return;e.preventDefault();e.stopPropagation();addScoreDevice(t,device?"device":"stack",device||stack,e.shiftKey?"track":"clip");};
@@ -743,6 +749,9 @@
       drawWave(t);
     });
     $("main").querySelectorAll(".qbtn").forEach(function (b) { b.onclick = function () { queueTrack(byId(b.dataset.q)); }; });
+    $("main").querySelectorAll("[data-preview]").forEach(function(btn){btn.onclick=function(){preview(byId(btn.dataset.preview))}});
+    $("main").querySelectorAll("[data-loop]").forEach(function(btn){btn.onclick=function(){toggleSampleLoop(byId(btn.dataset.loop))}});
+    paintPreview();
     if ($("qGroup")) { $("qGroup").onclick = function () { queueGroup(g); }; }
     $("addSounds").onclick = function () { addSoundsSheet(g); };
     $("editGroup").onclick = function () { openGroup(g); };
@@ -857,7 +866,7 @@
     var pb=playbackConfig(t),mod=modulationConfig(t);
     var src = sourceOf(t), groups = cfg.groups.map(function (g) { return '<option value="' + g.id + '"' + (g.id === t.group ? " selected" : "") + ">" + esc(g.name) + "</option>"; }).join("");
     var h = '<div class="top"><h3>' + esc(t.name) + '</h3><button class="btn" id="ix">Close</button></div>' +
-      '<div class="row"><button class="btn' + (queued[t.id] ? " qon" : "") + '" id="tQ">' + (queued[t.id] ? "Queued" : "Queue next") + '</button><button class="btn" id="tSolo">Preview</button></div>' +
+      '<div class="row"><button class="btn' + (queued[t.id] ? " qon" : "") + '" id="tQ">' + (queued[t.id] ? "Queued" : "Queue next") + '</button><button class="btn" id="tSolo">Preview</button><button class="btn sample-loop" id="tLoop" aria-label="Loop sample" aria-pressed="'+!!t.loop+'">↻ Loop</button></div>' +
       '<div class="fld"><span>Name</span><input type="text" id="tName" value="' + esc(t.name) + '"></div>' +
       '<div class="fld"><span>Group</span><select id="tGroup">' + groups + "</select></div>" +
       '<div class="fld"><span>Color</span><div class="row"><input type="color" id="tCol" value="' + esc(tcolor(t)) + '"><button class="btn" id="tColReset">Auto color</button></div></div>' +
@@ -868,12 +877,12 @@
       "<h4>Playback / tempo</h4>" +
       '<div class="fld"><span>Source BPM</span><input type="number" id="tSourceBpm" min="20" max="400" step="0.1" placeholder="Group tempo" value="'+(pb.sourceBpm||"")+'"></div>' +
       '<div class="fld"><span>Source bars</span><div class="pair">'+num("tSourceBars",pb.sourceBars||"",0.5,0.5)+'<button class="btn" id="tEstimateBpm">Estimate BPM</button></div></div>' +
-      '<div class="fld"><span>Follow tempo</span><label class="row"><input type="checkbox" id="tFollow"'+(pb.follow?" checked":"")+'> Sync rate to BPM</label></div>' +
+      '<div class="fld"><span>Follow tempo</span><label class="row"><input type="checkbox" id="tFollow"'+(pb.follow?" checked":"")+'> Match source BPM to tempo grid</label></div>' +
       '<div class="fld"><span>Speed</span><div class="pair">'+num("tRate",pb.rate,0.05,0.25,4)+' ×</div></div>' +
       '<div class="fld"><span>Reverse</span><label class="row"><input type="checkbox" id="tReverse"'+(pb.reverse?" checked":"")+'> Play backwards</label></div>' +
       '<div class="fld"><span>Later in game</span><label class="row"><input type="checkbox" id="tLate"'+(pb.late?" checked":"")+'> Change playback</label></div>' +
       '<div id="tLateFields"'+(pb.late?"":" hidden")+'><div class="fld"><span>From move</span>'+num("tLateMove",pb.lateMove,1,0,999)+'</div><div class="fld"><span>Later speed</span><div class="pair">'+num("tLateRate",pb.lateRate,0.05,0.25,4)+' ×</div></div><div class="fld"><span>Later reverse</span><label class="row"><input type="checkbox" id="tLateReverse"'+(pb.lateReverse?" checked":"")+'> Play backwards</label></div></div>' +
-      '<p class="note">Speed changes pitch. BPM estimation uses the source bar count, duration and group time signature. Changes enter on a musical boundary.</p>' +
+      '<p class="note">Speed changes pitch. Source BPM matching is opt-in and only uses a tempo-driven group. Preview uses the manual speed and reverse settings; score changes enter on a musical boundary.</p>' +
       "<h4>Mix</h4>" +
       '<div class="fld"><span>Volume</span>' + slider("tVol", Math.round(t.vol * 100), 0, 150, "") + "</div>" +
       '<div class="fld"><span>Chance each loop</span>' + num("tCh", t.chance, 0.1, 0, 100) + '<span class="visually-hidden" id="tChOut">' + t.chance + '%</span>' + "</div>" +
@@ -907,7 +916,7 @@
     $("ix").onclick = closeInsp;
     var relane = function () { renderMain(); document.querySelectorAll(".lane").forEach(function (x) { x.classList.toggle("sel", x.dataset.t === t.id); }); };
     $("tQ").onclick = function () { queueTrack(t); this.classList.toggle("qon", !!queued[t.id]); this.textContent = queued[t.id] ? "Queued" : "Queue next"; };
-    $("tSolo").onclick = function () { preview(t, this); };
+    $("tSolo").onclick=function(){preview(t)};$("tLoop").onclick=function(){toggleSampleLoop(t)};paintPreview();
     E.mount($("trackEnvelope"),t,project,changed,{entry:true,peaks:function(){return peaks[t.id]}});
     function saveModulation(){
       t.modulation=modulationConfig({modulation:{pitchOn:$("modPitchOn").checked,pitchType:$("modPitchType").value,pitchDepth:$("modPitchDepth").value,pitchPeriod:$("modPitchPeriod").value,volumeOn:$("modVolumeOn").checked,volumeType:$("modVolumeType").value,volumeDepth:$("modVolumeDepth").value,volumePeriod:$("modVolumePeriod").value,randomPhase:$("modRandomPhase").checked,periodVariance:$("modPeriodVariance").value}});
@@ -917,7 +926,7 @@
     ["modPitchOn","modPitchType","modPitchDepth","modPitchPeriod","modVolumeOn","modVolumeType","modVolumeDepth","modVolumePeriod","modRandomPhase","modPeriodVariance"].forEach(function(id){$(id).onchange=saveModulation;});
     function savePlayback() {
       var old=playbackConfig(t), source=+$("tSourceBpm").value,bars=+$("tSourceBars").value;
-      t.playback={rate:boundedRate($("tRate").value,old.rate),reverse:$("tReverse").checked,follow:$("tFollow").checked,sourceBpm:source>=20&&source<=400?source:0,sourceBars:bars>0&&Number.isFinite(bars)?bars:0,late:$("tLate").checked,lateMove:Math.max(0,Math.min(999,Math.floor(+$("tLateMove").value||0))),lateRate:boundedRate($("tLateRate").value,old.lateRate),lateReverse:$("tLateReverse").checked};
+      t.playback={rate:boundedRate($("tRate").value,old.rate),reverse:$("tReverse").checked,syncSource:$("tFollow").checked,sourceBpm:source>=20&&source<=400?source:0,sourceBars:bars>0&&Number.isFinite(bars)?bars:0,late:$("tLate").checked,lateMove:Math.max(0,Math.min(999,Math.floor(+$("tLateMove").value||0))),lateRate:boundedRate($("tLateRate").value,old.lateRate),lateReverse:$("tLateReverse").checked};
       $("tRate").value=t.playback.rate;$("tLateRate").value=t.playback.lateRate;$("tLateMove").value=t.playback.lateMove;
       $("tSourceBpm").value=t.playback.sourceBpm||"";$("tSourceBars").value=t.playback.sourceBars||"";
       $("tLateFields").hidden=!t.playback.late;changed();relane();
@@ -962,18 +971,42 @@
     compactScore(t);
   }
   /* Preview one sound by itself, outside the engine. */
-  var pv = null;
-  function preview(t, btn) {
+  var pv = null, previewGeneration=0;
+  function paintPreview(){
+    document.querySelectorAll("[data-preview]").forEach(function(btn){var on=pv&&pv.id===btn.dataset.preview;btn.textContent=on?(pv.src?"■":"…"):"▶";btn.classList.toggle("on",!!on);btn.setAttribute("aria-label",(on?"Stop preview ":"Preview ")+(byId(btn.dataset.preview)||{}).name);});
+    document.querySelectorAll("[data-loop]").forEach(function(btn){var t=byId(btn.dataset.loop),on=!!(t&&t.loop);btn.classList.toggle("on",on);btn.setAttribute("aria-pressed",String(on));});
+    if($("tSolo")&&sel.kind==="track"){var on=pv&&pv.id===sel.id;$("tSolo").textContent=on?(pv.src?"Stop preview":"Cancel preview"):"Preview";}
+    if($("tLoop")&&sel.kind==="track"){var t=byId(sel.id),on=!!(t&&t.loop);$("tLoop").classList.toggle("on",on);$("tLoop").setAttribute("aria-pressed",String(on));}
+    if(!playing)setPlayUI(!!pv);
+  }
+  function stopPreview(){
+    ++previewGeneration;var old=pv;pv=null;
+    if(old&&old.src){try{old.src.stop()}catch(e){}}
+    if(old)paintPreview();
+  }
+  function toggleSampleLoop(t){
+    if(!t)return;var restart=pv&&pv.id===t.id;
+    if(restart)stopPreview();
+    t.loop=!t.loop;changed();paintPreview();
+    if(restart)preview(t);
+    else if(playing)toast("Sample loop changes at its next launch.");
+  }
+  function preview(t) {
+    if(!t)return;
+    if(pv&&pv.id===t.id){stopPreview();setStatus("Ready");return;}
+    if(playing)stop();else stopPreview();
     ensureCtx(); if (ctx.state === "suspended") { ctx.resume(); } iosUnlock();
-    if (pv) { try { pv.stop(); } catch (e) {} pv = null; btn.textContent = "Preview"; return; }
-    btn.textContent = "Loading";
-    load(t).then(function (b) {
-      if (!b) { btn.textContent = "Preview"; toast("That sound didn't load"); return; }
-      var group=G(t.group), clock=group===cur&&activeClock?activeClock:group&&!group.free?clockFor(group,groupLen(group),tempoDelta()):null;
-      var settings=playbackSettings(t,move(),clock);
-      var s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = t.vol; s.buffer = audioFor(D.granular(ctx,b,[...D.chain(t,project,"clip"),...D.chain(t,project,"track")],Math.random()),settings.reverse); s.playbackRate.value=settings.rate; var at=ctx.currentTime+.02,modulation=attachModulation(t,s,g,at),insert=ctx.createGain(),clipFx=D.attach(ctx,insert,masterG,[...D.chain(t,project,"clip"),...D.chain(t,project,"track")]),envelope=E.apply(ctx,t,project,s,g,insert,at,b.duration/settings.rate,{reverse:settings.reverse});s.start(at);
-      pv = s; btn.textContent = "Stop preview"; s.onended = function () { setTimeout(function(){clipFx.dispose()},5500);envelope.dispose(); modulation.dispose();try{s.disconnect();g.disconnect();}catch(e){} if (pv === s) { pv = null; btn.textContent = "Preview"; } };
-    });
+    var generation=++previewGeneration;pv={id:t.id,src:null};paintPreview();setStatus("Loading "+t.name);
+    load(t).then(function(b){
+      if(generation!==previewGeneration||!pv||pv.id!==t.id)return;
+      if(!b){stopPreview();setStatus("Ready");toast("That sound didn't load");return;}
+      var pb=playbackConfig(t),settings={rate:pb.rate,reverse:pb.reverse};
+      var s=ctx.createBufferSource(),g=ctx.createGain();g.gain.value=t.vol;s.buffer=audioFor(D.granular(ctx,b,[...D.chain(t,project,"clip"),...D.chain(t,project,"track")],Math.random()),settings.reverse);s.playbackRate.value=settings.rate;s.loop=!!t.loop;
+      var at=ctx.currentTime+.02,modulation=attachModulation(t,s,g,at),insert=ctx.createGain(),clipFx=D.attach(ctx,insert,masterG,[...D.chain(t,project,"clip"),...D.chain(t,project,"track")]),envelope=E.apply(ctx,t,project,s,g,insert,at,b.duration/settings.rate,{reverse:settings.reverse,loop:s.loop,limit:600});
+      pv.src=s;paintPreview();setStatus("Preview · "+t.name+" · "+settings.rate+"×");
+      s.onended=function(){setTimeout(function(){clipFx.dispose()},5500);envelope.dispose();modulation.dispose();try{s.disconnect();g.disconnect()}catch(e){}if(pv&&pv.src===s){pv=null;paintPreview();setStatus("Ready");}};
+      s.start(at);
+    }).catch(function(e){if(generation===previewGeneration){stopPreview();setStatus("Ready");toast("Preview failed: "+e.message)}});
   }
 
   /* ---------- Sheets: sources, add sounds, ask ---------- */
@@ -1063,7 +1096,7 @@
   /* ---------- Project files + presets ---------- */
   function paintProject() {
     $("projName").value = project.name;
-    $("tempoDelta").value = tempoDelta();
+    $("tempoDelta").value = tempoDelta(); paintLoop();
     $("preset").innerHTML = project.presets.map(function (p, i) { return '<option value="' + i + '"' + (i === project.active ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") +
       '<option value="new">Save as new preset</option><option value="rename">Rename preset</option>' + (project.presets.length > 1 ? '<option value="delete">Delete this preset</option>' : "");
   }
@@ -1084,7 +1117,7 @@
     el.blur();
   });
   function switchPreset(i) {
-    var was = playing; if (playing) { stop(); }
+    var was = playing; stopPreview(); if (playing) { stop(); }
     project.active = i; useActive(); changed();
     sel = { kind: "", group: (cfg.groups[0] || {}).id }; peaks = {}; bufs = {}; buses = {}; waveCache = {}; warmQueue = null;
     closeInsp(); renderAll(); warmAll();
@@ -1118,7 +1151,7 @@
     if (window.reactStudio && !window.reactStudio.canSwitchProject()) { toast("Stop recording before opening a project"); return; }
     if (!validProject(p)) { toast("That file isn't a REACT project"); return; }
     if (window.reactStudio) { window.reactStudio.beforeProjectChange(); }
-    if (playing) { stop(); }
+    stopPreview(); if (playing) { stop(); }
     project = p; fileHandle = handle || null; useActive();
     try { localStorage.setItem(KEY, JSON.stringify(project)); } catch (e) {}
     dirty = false; $("saveBtn").classList.remove("dirty");
@@ -1159,7 +1192,7 @@
     project: function () { return project; },
     changed: changed, toast: toast,
     context: function () { ensureCtx(); if (ctx.state === "suspended") { ctx.resume(); } return { ctx: ctx, master: masterG }; },
-    stopScore: function () { if (playing) { stop(); } if (pv) { try { pv.stop(); } catch(e) {} pv = null; } },
+    stopScore: function () { if (playing) { stop(); } else { stopPreview(); } },
     master: function (v) { if(v !== undefined) { $("master").value = v * 100; $("master").dispatchEvent(new Event("input")); } return +$("master").value / 100; },
     fragments: function () { return cfg.tracks.map(function(t){return {id:t.id,name:t.name,file:t.file,color:t.color,envelopeId:t.envelopeId};}); },
     importFragment: function(id) { var t = byId(id); if(t){E.data(t,project,true);changed();} return t ? fetchBytes(t) : Promise.resolve(null); },

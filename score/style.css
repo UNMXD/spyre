@@ -169,3 +169,16 @@ input[type=checkbox]{accent-color:var(--accent)}
 .btn.cy{color:#ff9d6e;border-color:#b35b4b}
 .qbtn.on,.btn.qon{background:#ff318b18;color:#ff71b6;border-color:#ff55a8}
 @media(max-width:650px){.react-logo{width:125px;height:36px}}
+
+/* Separate immediate audition, sample loop and scheduled entry. */
+.playwrap{display:grid;gap:4px;justify-items:stretch}
+#scoreLoop{font-size:10px;min-height:21px;padding:2px 4px}
+.preview-btn,.sample-loop{border:1px solid var(--line);border-radius:3px;background:transparent;color:var(--dim);cursor:pointer;min-height:24px;padding:2px 5px;font-size:12px}
+.preview-btn:hover,.sample-loop:hover{color:var(--ink);border-color:var(--line-hi)}
+.preview-btn.on,.sample-loop.on{border-color:#ff946b;color:#ffac87;background:#ff79371c}
+.lane-play{display:flex;gap:3px;align-items:center;justify-content:flex-end}
+.lane-play .preview-btn,.lane-play .sample-loop{flex:none;min-width:23px;padding:0 3px}
+.lane-play .qbtn{flex:1}
+.track-grid{grid-template-columns:minmax(105px,1.65fr) minmax(65px,2.1fr) 55px 48px 111px}
+@media(max-width:1220px){.track-grid{grid-template-columns:minmax(90px,1.3fr) minmax(48px,1fr) 44px 39px 101px}}
+@media(max-width:650px){.track-grid{grid-template-columns:minmax(80px,1.3fr) minmax(36px,1fr) 34px 33px 89px;gap:3px}.lane-play .preview-btn,.lane-play .sample-loop{min-width:19px;padding:0 2px}.lane-play{gap:2px}.lane-play .qbtn{padding:1px 2px}}
