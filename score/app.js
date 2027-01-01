@@ -300,16 +300,58 @@
   }
   function sourcePosition(rec,b,at) { return Math.max(0,Math.min(b.duration,rec.offset + Math.max(0,at-rec.at)*rec.rate)); }
   function originalPosition(rec,b,at) { var p=sourcePosition(rec,b,at);return rec.reverse ? b.duration-p : p; }
+  /* Per-voice audio-rate modulation. LFO config is optional in legacy projects. */
+  var LFO_TYPES = [["sine","Sine"],["triangle","Triangle"],["square","Square"],["sawUp","Rising saw"],["sawDown","Falling saw"],["drift","Smooth random"],["hold","Sample & hold"]];
+  function lfoNumber(n,lo,hi,fallback) { return n != null && n !== "" && Number.isFinite(+n) ? Math.max(lo,Math.min(hi,+n)) : fallback; }
+  function lfoType(v) { return LFO_TYPES.some(function(x){return x[0]===v;})?v:"sine"; }
+  function modulationConfig(t) {
+    var m=t.modulation||{};
+    return {pitchOn:!!m.pitchOn,pitchType:lfoType(m.pitchType),pitchDepth:lfoNumber(m.pitchDepth,0,100,6),pitchPeriod:lfoNumber(m.pitchPeriod,.25,180,8),
+      volumeOn:!!m.volumeOn,volumeType:lfoType(m.volumeType),volumeDepth:lfoNumber(m.volumeDepth,0,50,8),volumePeriod:lfoNumber(m.volumePeriod,.25,180,12),
+      randomPhase:m.randomPhase!==false,periodVariance:lfoNumber(m.periodVariance,0,50,0)};
+  }
+  function lfoShape(type, phase, points) {
+    var p=((phase%1)+1)%1, angle=p*2*Math.PI;
+    if(type==="triangle"){return 2/Math.PI*Math.asin(Math.sin(angle));}
+    if(type==="square"){return p<.5?1:-1;}
+    if(type==="sawUp"){return 2*p-1;}
+    if(type==="sawDown"){return 1-2*p;}
+    if(type==="drift"||type==="hold"){var k=p*points.length,i=Math.floor(k),v=points[i],next=points[(i+1)%points.length];if(type==="hold"){return v;}var mix=(1-Math.cos(Math.PI*(k-i)))/2;return v+(next-v)*mix;}
+    return Math.sin(angle);
+  }
+  function lfoCoefficients(type, phase, points) {
+    var N=128,H=32,real=new Float32Array(H+1),imag=new Float32Array(H+1);
+    for(var n=0;n<N;n++){var v=lfoShape(type,n/N+phase,points);for(var k=1;k<=H;k++){var a=2*Math.PI*k*n/N;real[k]+=v*Math.cos(a)*2/N;imag[k]+=v*Math.sin(a)*2/N;}}
+    return {real:real,imag:imag};
+  }
+  function attachModulation(t,source,output,at) {
+    var m=modulationConfig(t), nodes=[],oscillators=[],active=false, amp=null;
+    function lfo(type,period,depth,param){
+      if(!param||!depth){return;}
+      var phase=m.randomPhase?Math.random():0, points=[];
+      if(type==="drift"||type==="hold"){for(var i=0;i<8;i++){points.push(Math.random()*2-1);}}
+      var length=Math.max(.1,period*(1+(Math.random()*2-1)*m.periodVariance/100));
+      var osc=ctx.createOscillator(),amount=ctx.createGain(),wave=lfoCoefficients(type,phase,points);
+      osc.setPeriodicWave(ctx.createPeriodicWave(wave.real,wave.imag));osc.frequency.value=1/length;amount.gain.value=depth;
+      osc.connect(amount);amount.connect(param);osc.start(at);oscillators.push(osc);nodes.push(osc,amount);active=true;
+    }
+    if(m.volumeOn&&m.volumeDepth>0){amp=ctx.createGain();amp.gain.value=1;source.connect(amp);amp.connect(output);nodes.push(amp);lfo(m.volumeType,m.volumePeriod,m.volumeDepth/100,amp.gain);}
+    else{source.connect(output);}
+    if(m.pitchOn){lfo(m.pitchType,m.pitchPeriod,m.pitchDepth,source.detune);}
+    return {active:active,dispose:function(){oscillators.forEach(function(o){try{o.stop();}catch(e){}});nodes.forEach(function(n){try{n.disconnect();}catch(e){}});}};
+  }
+  function lfoOptions(selected) { return LFO_TYPES.map(function(x){return '<option value="'+x[0]+'"'+(selected===x[0]?" selected":"")+'>'+x[1]+'</option>';}).join(""); }
   function startTrack(t, at, offset, fadeIn, sourceOffset) {
     var b = bufs[t.id]; if (!b) { return; }
     var settings=playbackSettings(t,move(),activeClock), bu = bus(t), src = ctx.createBufferSource(), g = ctx.createGain();
-    src.buffer = audioFor(b,settings.reverse); src.playbackRate.value=settings.rate; src.connect(g); g.connect(bu.input);
+    src.buffer = audioFor(b,settings.reverse); src.playbackRate.value=settings.rate; g.connect(bu.input);
+    var modulation=attachModulation(t,src,g,at);if(modulation.active&&!fadeIn){fadeIn=.02;}
     var v = Math.max(0, +t.vol);
     if (fadeIn) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + fadeIn); } else { g.gain.setValueAtTime(v, at); }
     var off = sourceOffset == null ? ((Math.max(0,offset || 0)*settings.rate)%b.duration) : Math.max(0,Math.min(b.duration-1/b.sampleRate,sourceOffset));
     src.start(at, off);
     var rec = { src: src, g: g, at:at,offset:off,rate:settings.rate,reverse:settings.reverse };
-    src.onended = function () { if (live[t.id] === rec) { delete live[t.id]; paintState(); } };
+    src.onended = function () { modulation.dispose();try{src.disconnect();g.disconnect();}catch(e){} if (live[t.id] === rec) { delete live[t.id]; paintState(); } };
     live[t.id] = rec;
   }
   function stopTrack(id, at, fade) {
@@ -679,7 +721,7 @@
     if (!list.length) { h += '<div class="empty">No sounds in this group yet. Import or drop audio files here.</div>'; }
     list.forEach(function (t) {
       var src = sourceOf(t), fx = Object.keys(FX_KINDS).filter(function (k) { return t.fx && t.fx[k] && t.fx[k].on; });
-      var pb=playbackConfig(t), rule = [rangeText(t.minMove, t.maxMove, "Move"), rangeText(t.minInt, t.maxInt, "Int"),pb.sourceBpm?pb.sourceBpm+" BPM":"",pb.rate!==1?pb.rate+"×":"",pb.reverse?"Reverse":"",pb.late?"Playback changes at "+pb.lateMove:"", (t.tags || []).join(" · "), fx.map(function (k) { return FX_KINDS[k]; }).join(", "), src].filter(Boolean).join(" · ");
+      var pb=playbackConfig(t),mod=modulationConfig(t), rule = [rangeText(t.minMove, t.maxMove, "Move"), rangeText(t.minInt, t.maxInt, "Int"),pb.sourceBpm?pb.sourceBpm+" BPM":"",pb.rate!==1?pb.rate+"×":"",pb.reverse?"Reverse":"",pb.late?"Playback changes at "+pb.lateMove:"",mod.pitchOn?"Pitch LFO":"",mod.volumeOn?"Vol LFO":"", (t.tags || []).join(" · "), fx.map(function (k) { return FX_KINDS[k]; }).join(", "), src].filter(Boolean).join(" · ");
       h += '<div class="lane track-grid' + (src === "Missing" ? " missing" : "") + (sel.kind === "track" && sel.id === t.id ? " sel" : "") + '" data-t="' + esc(t.id) + '" style="--tc:' + esc(tcolor(t)) + '">' +
         '<span class="edge"></span><div class="info"><div class="tn"><span class="led"></span>' + esc(t.name) + '</div><div class="rule" title="' + esc(rule) + '">' + esc(rule) + '</div></div>' +
         '<canvas class="scope"></canvas><span class="metric ' + (t.chance === 100 ? "always" : t.chance <= 15 ? "rare" : "") + '">' + esc(t.chance) + '%</span><span class="metric">' + Math.round(t.vol * 100) + '%</span>' +
@@ -795,7 +837,7 @@
     if (!t) { return; }
     sel.kind = "track"; sel.id = t.id;
     document.querySelectorAll(".lane").forEach(function (x) { x.classList.toggle("sel", x.dataset.t === t.id); });
-    var pb=playbackConfig(t);
+    var pb=playbackConfig(t),mod=modulationConfig(t);
     var src = sourceOf(t), groups = cfg.groups.map(function (g) { return '<option value="' + g.id + '"' + (g.id === t.group ? " selected" : "") + ">" + esc(g.name) + "</option>"; }).join("");
     var h = '<div class="top"><h3>' + esc(t.name) + '</h3><button class="btn" id="ix">Close</button></div>' +
       '<div class="row"><button class="btn' + (queued[t.id] ? " qon" : "") + '" id="tQ">' + (queued[t.id] ? "Queued" : "Queue next") + '</button><button class="btn" id="tSolo">Preview</button></div>' +
@@ -822,6 +864,18 @@
       '<div class="fld"><span>Moves</span><div class="pair">' + num("tMin", t.minMove, 1, 0) + " to " + num("tMax", t.maxMove, 1, 0) + "</div></div>" +
       '<div class="fld"><span>Intensity</span><div class="pair">' + num("tIMin", t.minInt, 1, 0, 100) + " to " + num("tIMax", t.maxInt, 1, 0, 100) + "</div></div>" +
       '<div class="fld"><span>Tags</span><div class="tagedit" id="tTags"></div></div>' +
+      "<h4>Modulation</h4>" +
+      '<div class="fx"><div class="h"><span>Pitch LFO</span><label class="switch"><input type="checkbox" id="modPitchOn" aria-label="Enable pitch LFO"'+(mod.pitchOn?" checked":"")+'><span></span></label></div>'+
+      '<div class="fld"><span>Waveform</span><select id="modPitchType" aria-label="Pitch LFO waveform">'+lfoOptions(mod.pitchType)+'</select></div>'+
+      '<div class="fld"><span>Depth</span><div class="pair">'+num("modPitchDepth",mod.pitchDepth,0.1,0,100)+' ± cents</div></div>'+
+      '<div class="fld"><span>Cycle length</span><div class="pair">'+num("modPitchPeriod",mod.pitchPeriod,0.25,0.25,180)+' sec</div></div></div>'+
+      '<div class="fx"><div class="h"><span>Volume LFO</span><label class="switch"><input type="checkbox" id="modVolumeOn" aria-label="Enable volume LFO"'+(mod.volumeOn?" checked":"")+'><span></span></label></div>'+
+      '<div class="fld"><span>Waveform</span><select id="modVolumeType" aria-label="Volume LFO waveform">'+lfoOptions(mod.volumeType)+'</select></div>'+
+      '<div class="fld"><span>Depth</span><div class="pair">'+num("modVolumeDepth",mod.volumeDepth,0.5,0,50)+' ± %</div></div>'+
+      '<div class="fld"><span>Cycle length</span><div class="pair">'+num("modVolumePeriod",mod.volumePeriod,0.25,0.25,180)+' sec</div></div></div>'+
+      '<div class="fld"><span>Random phase</span><label class="row"><input type="checkbox" id="modRandomPhase"'+(mod.randomPhase?" checked":"")+'> Each playback</label></div>'+
+      '<div class="fld"><span>Cycle variance</span><div class="pair">'+num("modPeriodVariance",mod.periodVariance,1,0,50)+' ± %</div></div>'+
+      '<p class="note">New settings apply when the fragment next starts or is previewed. Random waveforms create a fresh eight-step pattern each start; the cycle repeats while the fragment plays.</p>'+
       "<h4>Effects</h4>";
     Object.keys(FX_KINDS).forEach(function (k) {
       var f = t.fx[k];
@@ -837,6 +891,12 @@
     var relane = function () { renderMain(); document.querySelectorAll(".lane").forEach(function (x) { x.classList.toggle("sel", x.dataset.t === t.id); }); };
     $("tQ").onclick = function () { queueTrack(t); this.classList.toggle("qon", !!queued[t.id]); this.textContent = queued[t.id] ? "Queued" : "Queue next"; };
     $("tSolo").onclick = function () { preview(t, this); };
+    function saveModulation(){
+      t.modulation=modulationConfig({modulation:{pitchOn:$("modPitchOn").checked,pitchType:$("modPitchType").value,pitchDepth:$("modPitchDepth").value,pitchPeriod:$("modPitchPeriod").value,volumeOn:$("modVolumeOn").checked,volumeType:$("modVolumeType").value,volumeDepth:$("modVolumeDepth").value,volumePeriod:$("modVolumePeriod").value,randomPhase:$("modRandomPhase").checked,periodVariance:$("modPeriodVariance").value}});
+      $("modPitchDepth").value=t.modulation.pitchDepth;$("modPitchPeriod").value=t.modulation.pitchPeriod;$("modVolumeDepth").value=t.modulation.volumeDepth;$("modVolumePeriod").value=t.modulation.volumePeriod;$("modPeriodVariance").value=t.modulation.periodVariance;
+      changed();relane();
+    }
+    ["modPitchOn","modPitchType","modPitchDepth","modPitchPeriod","modVolumeOn","modVolumeType","modVolumeDepth","modVolumePeriod","modRandomPhase","modPeriodVariance"].forEach(function(id){$(id).onchange=saveModulation;});
     function savePlayback() {
       var old=playbackConfig(t), source=+$("tSourceBpm").value,bars=+$("tSourceBars").value;
       t.playback={rate:boundedRate($("tRate").value,old.rate),reverse:$("tReverse").checked,follow:$("tFollow").checked,sourceBpm:source>=20&&source<=400?source:0,sourceBars:bars>0&&Number.isFinite(bars)?bars:0,late:$("tLate").checked,lateMove:Math.max(0,Math.min(999,Math.floor(+$("tLateMove").value||0))),lateRate:boundedRate($("tLateRate").value,old.lateRate),lateReverse:$("tLateReverse").checked};
@@ -892,8 +952,8 @@
       if (!b) { btn.textContent = "Preview"; toast("That sound didn't load"); return; }
       var group=G(t.group), clock=group===cur&&activeClock?activeClock:group&&!group.free?clockFor(group,groupLen(group),tempoDelta()):null;
       var settings=playbackSettings(t,move(),clock);
-      var s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = t.vol; s.buffer = audioFor(b,settings.reverse); s.playbackRate.value=settings.rate; s.connect(g); g.connect(masterG); s.start();
-      pv = s; btn.textContent = "Stop preview"; s.onended = function () { if (pv === s) { pv = null; btn.textContent = "Preview"; } };
+      var s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = t.vol; s.buffer = audioFor(b,settings.reverse); s.playbackRate.value=settings.rate; g.connect(masterG); var at=ctx.currentTime+.02,modulation=attachModulation(t,s,g,at);s.start(at);
+      pv = s; btn.textContent = "Stop preview"; s.onended = function () { modulation.dispose();try{s.disconnect();g.disconnect();}catch(e){} if (pv === s) { pv = null; btn.textContent = "Preview"; } };
     });
   }
 

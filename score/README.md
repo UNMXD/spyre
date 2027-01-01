@@ -26,6 +26,11 @@ Lean, verdict-first replies. Small targeted edits, back up first, git pull befor
 - Optional later-in-game playback settings switch at a musical entry/loop boundary after a specified move. Reversal uses an in-memory copy, never modifies the original file.
 - Automatic pastel track colors persist independently of group colors and support manual overrides.
 
+## Modulation
+- Independent per-fragment pitch and volume LFOs; sine, triangle, square, rising/falling saw, smooth random and sample-and-hold approximations. Depth is measured in cents or percent; cycle length is in seconds.
+- Optional randomized starting phase and cycle-length variance. Random waveforms use a freshly generated eight-step repeating pattern for each playback voice.
+- Audio-rate LFOs are created per voice, including preview, and disposed when the voice ends. Old projects default to modulation off.
+
 ## Open ideas
 - Musical memory, cooldowns, harmonic compatibility, configurable transition fades and a tempo-aware clock.
 - Bounded decoded-audio cache and more granular game events.
