@@ -15,7 +15,7 @@ Adaptive music engine and lab by Bobby (UNMXD). Built standalone first; later it
 - Waveforms decoded small (8 kHz) for all tracks; only the playing group stays fully decoded.
 
 ## Interface
-Matte graphite studio workspace, custom REACT dual-ribbon mark and custom geometric wordmark, compact transport with move and intensity controls, searchable fragment rows with waveforms, explicit chance and level columns, persistent desktop inspector and responsive mobile drawer. Project JSON identifiers and storage keys remain unchanged for compatibility. Chance now uses a continuous 0–100 roll (100% always succeeds when eligible); fractional percentages can be authored.
+Matte graphite studio workspace, custom REACT connected-node mark and custom geometric wordmark, compact transport with move and intensity controls, searchable fragment rows with waveforms, explicit chance and level columns, persistent desktop inspector and responsive mobile drawer. Project JSON identifiers and storage keys remain unchanged for compatibility. Chance now uses a continuous 0–100 roll (100% always succeeds when eligible); fractional percentages can be authored.
 
 ## Working with Bobby
 Lean, verdict-first replies. Small targeted edits, back up first, git pull before work, push, then tell him it's live. Bobby has a Mac and a PC. Testing: headless Chromium can't decode mp3, so test with ogg copies.
