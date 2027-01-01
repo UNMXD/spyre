@@ -815,3 +815,11 @@ Artifact: publish_files with every game file (index.html, css, js, assets) in mo
 - engine.js applyMove: a haul that lands an enemy (not a Wall) sets pinned:true (slowPin for slymander). Same pin as an arrow, so a reeled Wraith can't petrify. Allies reeled in aren't pinned. "Pinned!" callout plays on enemy reels.
 - Grapple to his own pieces already worked (engine + tap menu verified in browser); no change there.
 - Puzzles unchanged. Bots: Raster white 8-7-1, Raster black 9-6-1 (of 16). ?v=12311820.
+
+## Dec 31: Online games can't split anymore
+- Cause (Bobby + Dam "each playing our own game"): leaving the board mid-game (Main menu, puzzle, new game) called onlineLeave(), which erased that phone's save (no Resume) and sent "bye"; the other phone set ready=false, and with ready false remoteTurnNow() is false, so that player could move BOTH sides.
+- Fix: onlineLeave(forget). Mid-game leaves keep the save, send {t:"away"} and drop the relay quietly (transport quit()). Only the room screen's Back or a finished game forgets. On "bye"/"away" the other phone stays in the game (ready stays true, lost=true) and says the opponent can come back with Resume.
+- Relay keeps the game: MQTT retained message on spyre/v2/<code>/game = {gid, log, at}, published on every onlineSave, cleared at game over. Host makes a game id (gid) sent in "start" and saved; on (re)connect each phone gets the retained copy and replays missing moves (handlers.state). Stale copies from an old room with the same code are ignored by gid.
+- onlineSid is new per online session (resume without a reload was being ignored as repeats).
+- localnet host now opens on first message, like the relay. Tested two-tab: step away + resume, and catch-up after missing a move. ?v=12311850.
+- A private server (Cloudflare Worker + Durable Object) would need Bobby's free Cloudflare account; not done.

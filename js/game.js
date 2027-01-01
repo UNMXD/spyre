@@ -4067,12 +4067,20 @@ if (typeof document !== "undefined") {
       try { online.send(JSON.stringify(msg)); } catch (e) {}
     }
   }
-  function onlineLeave() {
-    var o = online; online = null;
-    onlineForget();
+  /* Dec 31 (Bobby: a drop left us each playing our own game). Leaving the
+     board mid-game (Main menu, a puzzle, another game) no longer ends the
+     online game: the save stays so Resume works, and the other phone is
+     told "stepped away" instead of "left". Only the room screen's Back, or a
+     finished game, forgets it. */
+  function onlineLeave(forget) {
+    var o = online;
+    var keep = !forget && o && o.ready && !gameOver;
+    if (keep) { onlineSend({ t: "away" }); }
+    online = null;
+    if (!keep) { onlineForget(); }
     chatShow(false);
     updateRestartBtn();
-    if (o) { try { o.close(); } catch (e) {} }
+    if (o) { try { if (keep && o.quit) { o.quit(); } else { o.close(); } } catch (e) {} }
     passNames.w = "Player 1"; passNames.b = "Player 2"; barCache.w = barCache.b = null;
   }
   /* ---- Staying in sync (Dec 27) ----
@@ -4123,10 +4131,11 @@ if (typeof document !== "undefined") {
   function onlineSave() {
     if (!online || !online.ready || !online.log) { return; }
     try {
-      if (gameOver) { onlineStore.removeItem(ONLINE_SAVE); return; }
+      if (gameOver) { onlineStore.removeItem(ONLINE_SAVE); if (online.keepGame) { online.keepGame(""); } return; }
+      if (online.keepGame && online.gid) { online.keepGame(JSON.stringify({ gid: online.gid, log: online.log, at: Date.now() })); }
       onlineStore.setItem(ONLINE_SAVE, JSON.stringify({ code: online.code, role: online.role, myColor: online.myColor,
         name: online.name, names: { w: passNames.w, b: passNames.b }, formation: FORMATION_ID, oppArmy: online.oppArmy || null,
-        timed: timedMode, endMin: END_CLOCK_MIN, log: online.log, lo: online.lo || null, at: Date.now() }));
+        timed: timedMode, endMin: END_CLOCK_MIN, log: online.log, lo: online.lo || null, gid: online.gid || null, at: Date.now() }));
     } catch (e) {}
   }
   function onlineForget() { try { onlineStore.removeItem(ONLINE_SAVE); } catch (e) {} }
@@ -4141,10 +4150,11 @@ if (typeof document !== "undefined") {
     loadPeer(function () {
       setFormation(sv.formation);
       if (typeof sv.timed === "boolean") { timedMode = sv.timed; if (sv.endMin === 10 || sv.endMin === 5) { END_CLOCK_MIN = sv.endMin; } if (window.paintModes) { window.paintModes(); } }
-      online = { role: sv.role, code: sv.code, myColor: sv.myColor, ready: false, name: sv.name, oppArmy: sv.oppArmy || null, resumed: true, lo: sv.lo || null };
+      onlineSid = Math.random().toString(36).slice(2, 9); /* a fresh session: the other phone restarts its repeat filter */
+      online = { role: sv.role, code: sv.code, myColor: sv.myColor, ready: false, name: sv.name, oppArmy: sv.oppArmy || null, resumed: true, lo: sv.lo || null, gid: sv.gid || null };
       var me = online;
       var t = openTransport(sv.role, sv.code, onlineHandlers(me, sv.role, sv.code));
-      me.close = t.close;
+      me.close = t.close; me.quit = t.quit; me.keepGame = t.keepGame;
       beginOnlineGame(sv.names);
       /* Rebuild the board from the saved moves, quietly and instantly. */
       var rm = reduceMotion, so = soundOn;
@@ -4184,12 +4194,15 @@ if (typeof document !== "undefined") {
   function openTransport(role, code, handlers) {
     if (/[?&]localnet/.test(location.search)) {
       var bc = new BroadcastChannel("spyre-" + code), me = role;
-      var t = { send: function (d) { bc.postMessage({ from: me, d: d }); }, close: function () { bc.postMessage({ from: me, bye: 1 }); bc.close(); } };
+      var t = { send: function (d) { bc.postMessage({ from: me, d: d }); }, close: function () { bc.postMessage({ from: me, bye: 1 }); bc.close(); },
+        quit: function () { setTimeout(function () { bc.close(); }, 100); }, keepGame: function () {} };
+      var lnOpen = false;
       bc.onmessage = function (ev) {
         if (ev.data.from === me) { return; }
         if (ev.data.bye) { handlers.close(); return; }
-        if (ev.data.hi && role === "host") { handlers.open(t); bc.postMessage({ from: me, hi: 1 }); return; }
-        if (ev.data.hi && role === "guest") { handlers.open(t); return; }
+        if (ev.data.hi && role === "host") { lnOpen = true; handlers.open(t); bc.postMessage({ from: me, hi: 1 }); return; }
+        if (ev.data.hi && role === "guest") { lnOpen = true; handlers.open(t); return; }
+        if (!lnOpen && role === "host") { lnOpen = true; handlers.open(t); } /* like the relay: a resumed host opens on the first message */
         handlers.data(ev.data.d);
       };
       if (role === "guest") { bc.postMessage({ from: me, hi: 1 }); }
@@ -4200,6 +4213,10 @@ if (typeof document !== "undefined") {
     var opened = false, closedM = false;
     var inTopic = "spyre/v2/" + code + "/" + (role === "host" ? "h" : "g");
     var outTopic = "spyre/v2/" + code + "/" + (role === "host" ? "g" : "h");
+    /* Dec 31: the relay also keeps the latest copy of the game (a retained
+       message), so a phone that drops, reloads or was closed gets every move
+       back the moment it reconnects, even if the other phone is asleep. */
+    var gameTopic = "spyre/v2/" + code + "/game", pendingG = null;
     var client = window.mqtt.connect(MQTT_BROKER, {
       clientId: "spyre_" + role + "_" + Math.random().toString(36).slice(2, 10),
       clean: true, connectTimeout: 10000, reconnectPeriod: 2000, keepalive: 20 });
@@ -4211,6 +4228,11 @@ if (typeof document !== "undefined") {
         if (client && client.connected) { client.publish(outTopic, d, { qos: 1 }); }
         else { pendingM.push(d); if (pendingM.length > 60) { pendingM.shift(); } }
       },
+      keepGame: function (d) {
+        if (client && client.connected) { client.publish(gameTopic, d, { qos: 1, retain: true }); pendingG = null; } else { pendingG = d; }
+      },
+      /* leave for now: no "bye", so the other phone waits for us */
+      quit: function () { closedM = true; setTimeout(function () { try { client.end(true); } catch (e) {} }, 400); },
       close: function () {
         closedM = true;
         try { client.publish(outTopic, JSON.stringify({ t: "bye" }), { qos: 0 }); } catch (e) {}
@@ -4218,9 +4240,10 @@ if (typeof document !== "undefined") {
       }
     };
     client.on("connect", function () {
-      client.subscribe(inTopic, { qos: 1 }, function (err) {
+      client.subscribe([inTopic, gameTopic], { qos: 1 }, function (err) {
         if (err) { if (!opened) { handlers.error("network"); } return; }
         while (pendingM.length) { client.publish(outTopic, pendingM.shift(), { qos: 1 }); }
+        if (pendingG !== null) { client.publish(gameTopic, pendingG, { qos: 1, retain: true }); pendingG = null; }
         if (opened) { handlers.back && handlers.back(); return; }
         if (role === "host") { handlers.ready && handlers.ready(); }
         else { opened = true; handlers.open(apiM); }
@@ -4229,6 +4252,7 @@ if (typeof document !== "undefined") {
     client.on("message", function (topic, payload) {
       if (closedM) { return; }
       var d = payload.toString();
+      if (topic === gameTopic) { if (d && handlers.state) { handlers.state(d); } return; }
       if (role === "host" && !opened) { opened = true; handlers.open(apiM); }
       if (d.indexOf('"t":"bye"') >= 0) { handlers.close(); return; }
       handlers.data(d);
@@ -4300,6 +4324,7 @@ if (typeof document !== "undefined") {
     online.lastSeen = Date.now();
     if (online.lost) { online.lost = false; chatAdd("", "Reconnected."); }
     if (m.t === "ping") { onlineCatchUp(m.ply); return; }
+    if (m.t === "away") { online.lost = true; chatAdd("", passNames[online.myColor === "w" ? "b" : "w"] + " stepped away. The game is saved: they can come back with Resume on the title screen."); return; }
     if (m.t === "need" && online.ready) { onlineSendSync(m.ply, true); return; }
     if (m.t === "sync" && online.ready) { onlineApplySync(m); return; }
     if (m.t === "forfeit" && online.ready) {
@@ -4324,11 +4349,13 @@ if (typeof document !== "undefined") {
       if (!online.names) { online.names = { w: online.name, b: String(m.name || "Guest").slice(0, 16) }; }
       if (m.army && typeof m.army === "object") { online.oppArmy = cleanArmy(m.army); }
       if (!online.lo) { online.lo = { w: cleanLo(myLoadout), b: cleanLo(m.lo) }; }
-      onlineSend({ t: "start", formation: FORMATION_ID, names: online.names, army: myArmyNames(), timed: timedMode, endMin: END_CLOCK_MIN, lo: online.lo });
+      if (!online.gid) { online.gid = Math.random().toString(36).slice(2, 10); }
+      onlineSend({ t: "start", gid: online.gid, formation: FORMATION_ID, names: online.names, army: myArmyNames(), timed: timedMode, endMin: END_CLOCK_MIN, lo: online.lo });
       if (!online.ready) { beginOnlineGame(online.names); }
     } else if (m.t === "start" && online.role === "guest") {
       if (online.ready) { return; }
       if (online.helloTimer) { clearInterval(online.helloTimer); online.helloTimer = null; }
+      online.gid = m.gid || null;
       setFormation(m.formation);
       if (m.army && typeof m.army === "object") { online.oppArmy = cleanArmy(m.army); }
       online.lo = { w: cleanLo(m.lo && m.lo.w), b: cleanLo(m.lo && m.lo.b) };
@@ -4353,7 +4380,7 @@ if (typeof document !== "undefined") {
     ready: function () { if (role === "host") { setOnStatus("Waiting for your opponent to join..."); } },
     open: function (tr) {
       if (online !== me) { return; }
-      me.send = tr.send; me.close = tr.close;
+      me.send = tr.send; me.close = tr.close; me.quit = tr.quit; me.keepGame = tr.keepGame;
       if (me.resumed) { onlineSend({ t: "ping", ply: ply }); return; }
       if (role === "guest") {
         setOnStatus("Connected. Starting...");
@@ -4370,13 +4397,24 @@ if (typeof document !== "undefined") {
       else { setOnStatus("Opponent joined. Starting..."); }
     },
     data: onlineData,
+    /* The relay's saved copy: if it has moves we don't, play them in. */
+    state: function (raw) {
+      if (online !== me || !me.ready || me.syncing || !me.log) { return; }
+      var g; try { g = JSON.parse(raw); } catch (e) { return; }
+      if (!g || !me.gid || g.gid !== me.gid || !Array.isArray(g.log)) { return; }
+      var n = me.log.length;
+      for (var k = 0; k < Math.min(n, g.log.length); k++) { if (g.log[k] !== me.log[k]) { return; } }
+      if (g.log.length > n && n === ply) { onlineApplySync({ from: n, moves: g.log.slice(n) }); }
+      else if (g.log.length < n) { onlineSave(); }
+    },
     /* back online after a drop: check in at once so missed moves flow */
     back: function () { if (online === me && me.ready) { onlineSend({ t: "ping", ply: ply }); } },
     close: function () {
       if (online !== me) { return; }
-      me.ready = false; me.send = null;
-      render("Opponent left", "The connection closed. Menu > Main menu to start another game.");
-      chatAdd("", "Your opponent left.");
+      /* Stay in this game (never fall back to moving both sides here): they
+         can come back with Resume. Menu > Main menu to quit. */
+      me.lost = true;
+      chatAdd("", passNames[me.myColor === "w" ? "b" : "w"] + " left. The game is saved: they can come back with Resume. Menu > Main menu to quit.");
     },
     error: function (type) {
       if (online !== me) { return; }
@@ -4392,10 +4430,11 @@ if (typeof document !== "undefined") {
   }
   function onlineStart(role, code) {
     loadPeer(function () {
+      onlineSid = Math.random().toString(36).slice(2, 9);
       online = { role: role, code: code, myColor: role === "host" ? "w" : "b", ready: false, name: myOnlineName() };
       var me = online;
       var t = openTransport(role, code, onlineHandlers(me, role, code));
-      me.send = me.send || null; me.close = t.close;
+      me.send = me.send || null; me.close = t.close; me.quit = t.quit; me.keepGame = t.keepGame;
     });
   }
   /* Army picks on the title screen (yours) and the names screen (both sides). */
@@ -4525,7 +4564,7 @@ if (typeof document !== "undefined") {
     try { navigator.clipboard.writeText(url); setOnStatus("Invite link copied. Send it to your friend."); }
     catch (e) { setOnStatus(url); }
   });
-  document.getElementById("onBack").addEventListener("click", function () { onlineLeave(); onlineScreen.hidden = true; });
+  document.getElementById("onBack").addEventListener("click", function () { onlineLeave(true); onlineScreen.hidden = true; });
   /* An invite link (?room=ABCD) opens straight to Join with the code filled in. */
   (function () {
     var m = /[?&]room=([A-Za-z0-9]{4,6})/.exec(location.search);
