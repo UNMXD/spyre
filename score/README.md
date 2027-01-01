@@ -1,4 +1,4 @@
-# Living Score
+# LIV Studio (formerly Living Score)
 
 Adaptive music engine and lab by Bobby (UNMXD). Built standalone first; later it drives the Spyre soundtrack and an album people can only hear through Bobby's app.
 
@@ -14,13 +14,15 @@ Adaptive music engine and lab by Bobby (UNMXD). Built standalone first; later it
 - Sounds resolve in order: connected folder (File System Access, handle kept in IndexedDB; webkitdirectory fallback on Safari) → files dropped into the browser (IndexedDB) → Dropbox link (rewritten to dl.dropboxusercontent.com) → demo stems.
 - Waveforms decoded small (8 kHz) for all tracks; only the playing group stays fully decoded.
 
-## Look
-Sci-fi mixing console: space-black dot grid, hairline clipped-corner modules, cyan = engine, violet = queued, neon color per group. Round play button with loop-progress ring, big move readout, intensity gauge (cyan→red, Calm/Tense/Intense/All-out), upcoming countdown strip, live spectrum, oscilloscope waveforms with lit playhead, slide-in inspector, engine log drawer.
+## Interface
+Matte graphite studio workspace, custom LIV wordmark, compact transport with move and intensity controls, searchable fragment rows with waveforms, explicit chance and level columns, persistent desktop inspector and responsive mobile drawer. Project JSON identifiers and storage keys remain unchanged for compatibility. Chance now uses a continuous 0–100 roll (100% always succeeds when eligible); fractional percentages can be authored.
 
 ## Working with Bobby
 Lean, verdict-first replies. Small targeted edits, back up first, git pull before work, push, then tell him it's live. Bobby has a Mac and a PC. Testing: headless Chromium can't decode mp3, so test with ogg copies.
 
 ## Open ideas
+- Musical memory, cooldowns, harmonic compatibility, configurable transition fades and a tempo-aware clock.
+- Bounded decoded-audio cache and more granular game events.
 - Own repo UNMXD/living-score (Bobby creates it, then move).
 - Hook into Spyre: game sends move number + intensity to the engine.
 - Album playback app (listen-only mode).

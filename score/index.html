@@ -3,77 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Living Score</title>
-<meta name="theme-color" content="#04060c">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2304060c'/%3E%3Cpath d='M5 16h4l3-8 4 16 4-12 3 4h4' fill='none' stroke='%233ee7ff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<title>LIV Studio</title>
+<meta name="theme-color" content="#20211f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%23202220'/%3E%3Cpath fill='%23c4d79a' d='M6 13l5-2v12l-5 2zm8-8l5-2v24l-5 2zm8 6l5-2v17l-5 2z'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/space-grotesk-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div class="app">
 
   <header class="topbar">
-    <div class="mark">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h5l3-9 4 18 4-13 3 4h7" fill="none" stroke="#3ee7ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 4px #3ee7ff)"/></svg>
-      Living Score
-    </div>
+    <div class="mark"><span class="brandmark" aria-hidden="true"><i></i><i></i><i></i></span><span>LIV<span class="brand-light"> STUDIO</span></span></div>
+    <span class="header-divider"></span>
     <div class="proj"><input id="projName" aria-label="Project name" spellcheck="false"></div>
-    <label class="chip" title="Presets in this project">
-      <span class="led ok"></span><select id="preset" aria-label="Preset"></select>
-    </label>
-    <button class="chip" id="srcChip"><span class="led" id="srcLed"></span><span id="srcText">Sounds</span></button>
+    <label class="chip preset-chip" title="Presets in this project"><span class="mono">PRESET</span><select id="preset" aria-label="Preset"></select></label>
     <div class="spacer"></div>
+    <button class="chip" id="srcChip"><span class="led" id="srcLed"></span><span id="srcText">Sounds</span></button>
     <button class="chip" id="openBtn">Open</button>
     <button class="chip" id="saveBtn">Save</button>
-    <button class="chip" id="menuBtn" aria-label="More">More</button>
+    <button class="chip" id="menuBtn" aria-label="More">⋯</button>
   </header>
 
-  <section class="console">
-    <canvas id="spectrum"></canvas>
-    <div class="playwrap">
-      <svg class="ring" viewBox="0 0 84 84"><circle class="track" cx="42" cy="42" r="40"/><circle class="prog" id="ringProg" cx="42" cy="42" r="40" pathLength="100" stroke-dasharray="0 100"/></svg>
-      <button id="play" aria-label="Play">
-        <svg id="playIco" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>
-      </button>
+  <section class="console" aria-label="Transport">
+    <div class="transport">
+      <div class="playwrap">
+        <button id="play" aria-label="Play"><svg id="playIco" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg></button>
+      </div>
+      <div class="now" id="now">
+        <span class="k">NOW PLAYING</span>
+        <div class="gname" id="nowGroup">Ready</div>
+        <div class="gmeta" id="nowMeta">Press play</div>
+        <div class="loopline" id="loopLine"><i id="loopFill"></i></div>
+        <svg class="visually-hidden" viewBox="0 0 84 84"><circle id="ringProg" cx="42" cy="42" r="40"/></svg>
+      </div>
     </div>
     <div class="readout">
-      <span class="k">Move</span>
+      <span class="k">MOVE</span>
       <div class="stepper">
-        <button id="moveDn" aria-label="Previous move">−</button>
-        <span class="v" id="move">0</span>
-        <button id="moveUp" aria-label="Next move">+</button>
+        <button id="moveDn" aria-label="Previous move">−</button><span class="v" id="move">0</span><button id="moveUp" aria-label="Next move">+</button>
       </div>
-      <label class="auto"><input type="checkbox" id="autoAdv"> Auto every <input type="number" id="autoSec" min="3" max="120" value="20"> s</label>
+      <label class="auto"><input type="checkbox" id="autoAdv"> Auto <input type="number" id="autoSec" min="3" max="120" value="20" aria-label="Seconds between moves"> s</label>
     </div>
     <div class="gauge">
-      <svg viewBox="0 0 170 92" aria-hidden="true">
-        <defs><linearGradient id="heat" x1="0" x2="1"><stop offset="0" stop-color="#3ee7ff"/><stop offset="0.55" stop-color="#a78bfa"/><stop offset="1" stop-color="#ff4d6d"/></linearGradient></defs>
-        <path class="bg" d="M15 85 A70 70 0 0 1 155 85"/>
-        <path class="val" id="gaugeVal" d="M15 85 A70 70 0 0 1 155 85" pathLength="100" stroke-dasharray="30 100"/>
-        <line class="needle" id="needle" x1="85" y1="85" x2="85" y2="24"/>
-      </svg>
-      <div class="num" id="intNum">30</div>
-      <div class="word" id="intWord">Calm</div>
+      <div class="control-label"><span class="k">INTENSITY</span><span class="num" id="intNum">30</span></div>
       <input type="range" id="intensity" min="0" max="100" value="30" aria-label="Intensity">
-    </div>
-    <div class="now" id="now">
-      <div class="gname" id="nowGroup">Ready</div>
-      <div class="gmeta" id="nowMeta">Press play</div>
-      <div class="loopline" id="loopLine"><i id="loopFill"></i></div>
-      <div class="upcoming" id="upcoming"></div>
+      <div class="word" id="intWord">Calm</div>
+      <svg class="visually-hidden" viewBox="0 0 170 92"><path id="gaugeVal"/><line id="needle"/></svg>
     </div>
     <div class="vol">
-      <span class="k">Volume</span>
-      <input type="range" id="master" min="0" max="100" value="80" aria-label="Volume">
-      <span class="k">Wander <span class="mono" id="wanderOut">20%</span></span>
+      <div class="control-label"><span class="k">WANDER</span><span class="mono" id="wanderOut">20%</span></div>
       <input type="range" id="wander" min="0" max="100" value="20" aria-label="Wander">
-      <div class="status" id="status"></div>
+      <div class="control-label"><span class="k">MASTER</span><span class="mono" id="masterOut">80%</span></div>
+      <input type="range" id="master" min="0" max="100" value="80" aria-label="Volume">
     </div>
+    <div class="monitor"><span class="k">OUTPUT</span><canvas id="spectrum"></canvas><div class="status" id="status"></div></div>
+    <div class="upcoming" id="upcoming"></div>
   </section>
 
   <div class="body">
-    <nav class="side" id="side"></nav>
+    <nav class="side" id="side" aria-label="Groups"></nav>
     <main class="main" id="main"></main>
+    <aside class="insp" id="insp" aria-label="Details"></aside>
   </div>
 
   <footer class="log" id="logBox">
@@ -83,13 +73,12 @@
 </div>
 
 <div class="scrim" id="scrim" hidden></div>
-<aside class="insp" id="insp" aria-label="Details"></aside>
 <div class="sheet module" id="sheet" hidden></div>
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="openFile" accept=".json,.livingscore,application/json" hidden>
 <input type="file" id="folderInput" webkitdirectory multiple hidden>
 <input type="file" id="addFiles" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aif,.aiff,.flac" multiple hidden>
 
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
