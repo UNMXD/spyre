@@ -845,7 +845,10 @@
   function compactScore(t){var insp=$("insp"),tabs=document.createElement("nav"),sections={},current="mix";tabs.className="score-detail-tabs";var labels={mix:"Clip",sound:"Source",rules:"Rules",env:"Env",mod:"LFO",effects:"FX",clipfx:"Clip FX",trackfx:"Lane FX",actions:"Actions"};Object.keys(labels).forEach(function(k){var b=document.createElement("button");b.className="btn";b.title=labels[k];b.textContent=labels[k];b.dataset.tab=k;tabs.append(b);var d=document.createElement("div");d.className="compact-section";d.dataset.section=k;sections[k]=d;});
     var nodes=Array.from(insp.children),map={"Sound":"sound","Playback / tempo":"mix","Mix":"mix","When it can play":"rules","Sample automation":"env","Modulation":"mod","Effects":"effects","Actions":"actions"};nodes.forEach(function(n,i){if(i===0)return;if(n.tagName==="H4"){current=map[n.textContent]||current;n.hidden=true;}sections[current].append(n);});insp.append(tabs);Object.values(sections).forEach(function(d){insp.append(d)});var a=document.createElement("div"),b=document.createElement("div");sections.clipfx.append(a);sections.trackfx.append(b);var redraw=function(){compactShow(scoreDetail);};
     function compactShow(k){scoreDetail=k;scoreDeviceScope=k==="trackfx"?"track":"clip";Object.keys(sections).forEach(function(key){sections[key].hidden=key!==k});tabs.querySelectorAll("button").forEach(function(x){x.classList.toggle("on",x.dataset.tab===k)});if(k==="clipfx"||k==="trackfx"){var scope=k==="clipfx"?"clip":"track";D.rackPanel(k==="clipfx"?a:b,t,project,scope,function(){changed();if(scope==="track"&&ctx&&buses[t.id])bus(t)},function(){renderSide();compactShow(k)})}if(k==="env")E.mount($("trackEnvelope"),t,project,changed,{entry:true,peaks:function(){return peaks[t.id]}});}
-    tabs.querySelectorAll("button").forEach(function(b){b.onclick=function(){compactShow(b.dataset.tab)}});["mix","mod","effects","rules"].forEach(function(k){D.knobs(sections[k])});compactShow(scoreDetail);
+    tabs.querySelectorAll("button").forEach(function(b){b.onclick=function(){compactShow(b.dataset.tab)}});var defaults={tSourceBpm:"",tRate:playbackConfig({}).rate,tLateMove:playbackConfig({}).lateMove,tLateRate:playbackConfig({}).lateRate,tVol:80,tCh:100,tMin:0,tMax:999,tIMin:0,tIMax:100,modPitchDepth:modulationConfig({}).pitchDepth,modPitchPeriod:modulationConfig({}).pitchPeriod,modVolumeDepth:modulationConfig({}).volumeDepth,modVolumePeriod:modulationConfig({}).volumePeriod,modPeriodVariance:modulationConfig({}).periodVariance};
+    Object.keys(defaults).forEach(function(id){var el=$(id);if(el)el.dataset.default=defaults[id]});
+    var fxDefaults=fxOff();insp.querySelectorAll("input[data-fx][type=range]").forEach(function(el){el.dataset.default=fxDefaults[el.dataset.fx][el.dataset.p]});
+    ["mix","mod","effects","rules"].forEach(function(k){D.knobs(sections[k])});compactShow(scoreDetail);
   }
   function openTrack(t) {
     if (!t) { return; }
@@ -949,7 +952,7 @@
       el.addEventListener(el.type === "checkbox" ? "change" : "input", function () {
         var f = t.fx[el.dataset.fx], p = el.dataset.p;
         f[p] = el.type === "checkbox" ? el.checked : +el.value;
-        if (el.nextElementSibling && el.nextElementSibling.tagName === "OUTPUT") { el.nextElementSibling.textContent = el.value + (p === "ramp" ? "s" : "%"); }
+        var out=el.closest(".sl") && el.closest(".sl").querySelector("output"); if(out){out.textContent=el.value+(p==="ramp"?"s":"%");}
         changed();
       });
       el.addEventListener("change", relane);
