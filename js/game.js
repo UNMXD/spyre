@@ -1833,7 +1833,7 @@ if (typeof document !== "undefined") {
     archer: [["shoot", "Perfect Pitch", "Fires straight or diagonal, any distance. Knocks the target back 1 and pins it."], ["move", "Step & shove", "Steps 1, shoves 1."]],
     mage: [["raise", "Raise the dead", "Gives his life to bring a fallen piece back."], ["stone", "Petrify-proof", "Nerborn can't petrify him."], ["move", "Step & shove", "Steps 1, shoves 1."]],
     wraith: [["stone", "Stilltongue", "Passive: enemies straight beside it are struck with fear and turn to stone."], ["jump", "L-leap", "Leaps in an L, over anything."]],
-    harpoon: [["pull", "Reel In", "Chain down a line at the first piece: reel it 1 closer, or pull yourself across to it."], ["move", "Step & shove", "Steps 1, shoves 1."]],
+    harpoon: [["pull", "Reel In", "Chain down a line at the first piece, friend or foe: reel it 1 closer (an enemy is pinned), or pull yourself across to it."], ["move", "Step & shove", "Steps 1, shoves 1."]],
     slymander: [["spit", "Regurge", "Slimes 2 squares in a line. Enemies on the slime, or pushed onto it, are Stuck until it dries (3 turns)."], ["move", "Step & shove", "Steps 1, shoves 1, any way."], ["weak", "Slow", "A slug: an arrow pins him for 2 turns, not 1."]],
     jester: [["stone", "Amused", "Passive: enemies straight beside him can't use their specials until they step away."], ["sacrifice", "Last Laugh", "Shove him off and you die laughing. Arrows and chains are safe."], ["move", "Step & shove", "Steps 1, shoves 1."]],
     gargoyle: [["sacrifice", "Sacrifice", "Enemy in front, drop behind him: he falls back and drags it down."], ["jump", "Jump 2", "Leaps 2 squares, over pieces."], ["pull", "Pull", "Steps back and drags a piece in."]]
@@ -2583,7 +2583,7 @@ if (typeof document !== "undefined") {
         else { say("fall", true); }
         return;
       }
-      if (move.kind === "shoot" && !move.friendly) { say("pin"); }
+      if ((move.kind === "shoot" || move.kind === "haul") && !move.friendly) { say("pin"); }
       else if (move.charge) { say("charge"); }
       else if (move.kind === "swap") { say("swap"); }
       else if (move.jump) { say("jump"); }
@@ -5158,7 +5158,7 @@ if (typeof document !== "undefined") {
     gargoyle: "Jumps 2 squares over pieces, pulls enemies close, and with the drop right behind him can drag the enemy in front of him down.",
     wraith: "Leaps in an L. Enemies straight beside it turn half to stone, linked to it by a stony mist.",
     wall: "A moving shield. Stops arrows, and enemies can never move it.",
-    harpoon: "Takes Birdsong's place if you pick him. His chain flies down a straight or diagonal line and hooks the first piece (it needs a gap), friend or foe. Then pick: Reel In drags that piece 1 square closer (an enemy can be dragged into the open Spyre), or Grapple pulls Raster himself across to the square right in front of it. Mythas's shield turns his hook.",
+    harpoon: "Takes Birdsong's place if you pick him. His chain flies down a straight or diagonal line and hooks the first piece (it needs a gap), friend or foe. Then pick: Reel In drags that piece 1 square closer and pins an enemy for its next move, like an arrow (a pinned Nerborn can't petrify; an enemy can be dragged into the open Spyre), or Grapple pulls Raster himself across to the square right in front of it. Mythas's shield turns his hook.",
     slymander: "Takes Drumm's place if you pick him (you can't have both). Regurge: he brings up slime onto 2 squares in a straight or diagonal line. The slime stays while he reloads (3 turns). Any enemy on it, spat on or shoved or pulled onto it later, is Stuck: it can't move itself, but it can still act where it stands, and a shove can knock it out. His own pieces ignore it. If Guhlug dies, the slime dries at once. Slow: he's a slug, so an arrow pins him for 2 turns instead of 1.",
     jester: "Takes Lorkiel's place if you pick him. Amused: any enemy straight beside him is laughing too hard to use its special (no shot, chain, charge, Recall, raise, double shove, sacrifice or pull, and Nerborn can't petrify). It can still step and shove, and it's free the moment it steps away. A pinned or stunned Loon distracts no one. Last Laugh: whoever shoves him off the tower or into the Spyre dies laughing with him. Killing him from range (an arrow, Raster's chain) is safe."
   };

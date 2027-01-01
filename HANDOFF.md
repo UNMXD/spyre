@@ -810,3 +810,8 @@ Artifact: publish_files with every game file (index.html, css, js, assets) in mo
 - Screen now just says "Choose" (pass-and-play: "<name>, choose"), two cards, Play, Back.
 - Removed the kicker line, the lead text, the "Archers x2" label, the "or" and the live army preview (csArmy() kept, unused).
 - Top padding respects the iPhone safe area, so the title no longer hides under the notch. ?v=12311750.
+
+## Dec 31: Raster's Reel In pins
+- engine.js applyMove: a haul that lands an enemy (not a Wall) sets pinned:true (slowPin for slymander). Same pin as an arrow, so a reeled Wraith can't petrify. Allies reeled in aren't pinned. "Pinned!" callout plays on enemy reels.
+- Grapple to his own pieces already worked (engine + tap menu verified in browser); no change there.
+- Puzzles unchanged. Bots: Raster white 8-7-1, Raster black 9-6-1 (of 16). ?v=12311820.

@@ -719,6 +719,11 @@ function applyMove(board, move) {
     if (km && km.color === color && km.type === board[move.fromR][move.fromC].type && !(nb[kr][kc] && nb[kr][kc].type === km.type && nb[kr][kc].color === color)) { kr = move.toR; kc = move.toC; }
     if (nb[kr][kc] && nb[kr][kc].color === color && nb[kr][kc].type !== "queen") { res.laughed = { piece: nb[kr][kc], r: kr, c: kc }; nb[kr][kc] = null; }
   }
+  /* Dec 31, Bobby: an enemy Raster reels in is pinned for its next move
+     (a pinned Wraith can't petrify, same as an arrow). Allies aren't pinned. */
+  if (move.kind === "haul" && !res.fallen && nb[move.toR][move.toC] && nb[move.toR][move.toC].color !== color && nb[move.toR][move.toC].type !== "wall") {
+    var rp = Object.assign({}, nb[move.toR][move.toC], { pinned: true }); if (rp.type === "slymander") { rp.slowPin = 1; } nb[move.toR][move.toC] = rp;
+  }
   if (REEL_STUN && move.kind === "haul" && !res.fallen && nb[move.toR][move.toC] && nb[move.toR][move.toC].color !== color) { /* off (Dec 30): the stun made the first pull too strong */
     nb[move.toR][move.toC] = Object.assign({}, nb[move.toR][move.toC], { pinned: true, stun: true, stunFrom: { r: move.fromR, c: move.fromC } }); /* stunFrom: where the chain holds it from */
   }
