@@ -181,7 +181,7 @@
   var bufs = {}, loading = {}, peaks = {}, buses = {}, returnBuses={};
   var playing = false, cur = null, loopStart = 0, loopLen = 0, nextAt = 0, playGeneration = 0;
   var live = {}, lastQ = -1, wasIn = {}, activeClock = null;
-  var reverseCache = new WeakMap();
+  var reverseCache = new WeakMap(),warpReady=null,warpAvailable=false,warpWarning=false;
   var queued = {}, queuedGroup = null;
   function G(id) { for (var i = 0; i < cfg.groups.length; i++) { if (cfg.groups[i].id === id) { return cfg.groups[i]; } } return null; }
   function byId(id) { for (var i = 0; i < cfg.tracks.length; i++) { if (cfg.tracks[i].id === id) { return cfg.tracks[i]; } } return null; }
@@ -200,6 +200,7 @@
   function ensureCtx() {
     if (ctx) { return; }
     ctx = new (window.AudioContext || window.webkitAudioContext)();
+    warpReady=ctx.audioWorklet&&window.AudioWorkletNode?ctx.audioWorklet.addModule("warp-worklet.js?v=1").then(()=>{warpAvailable=true}).catch(()=>{warpAvailable=false}):Promise.resolve();
     masterG = ctx.createGain();masterFader=ctx.createGain();masterFader.gain.value=+$("master").value/100;
     
     analyser = ctx.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = 0.8;
@@ -310,7 +311,7 @@
   function boundedRate(n, fallback) { n = Number(n); return Number.isFinite(n) && n >= .25 && n <= 4 ? n : fallback; }
   function playbackConfig(t) {
     var p = t.playback || {}, bpm = +p.sourceBpm, bars = +p.sourceBars;
-    return {mode:p.syncMode==="free"?"free":p.syncMode==="grid"?"grid":"legacy",rate:boundedRate(p.rate,1),reverse:!!p.reverse,follow:p.syncSource === true,sourceBpm:bpm >= 20 && bpm <= 400 ? bpm : 0,sourceBars:bars > 0 && Number.isFinite(bars) ? bars : 0,late:!!p.late,lateMove:Math.max(0,Math.min(999,Number.isFinite(+p.lateMove) && p.lateMove != null ? Math.floor(+p.lateMove) : 20)),lateRate:boundedRate(p.lateRate,.5),lateReverse:!!p.lateReverse};
+    return {warp:p.warp!==false,pitch:lfoNumber(p.pitch,-24,24,0),mode:p.syncMode==="free"?"free":p.syncMode==="grid"?"grid":"legacy",rate:boundedRate(p.rate,1),reverse:!!p.reverse,follow:p.syncSource === true,sourceBpm:bpm >= 20 && bpm <= 400 ? bpm : 0,sourceBars:bars > 0 && Number.isFinite(bars) ? bars : 0,late:!!p.late,lateMove:Math.max(0,Math.min(999,Number.isFinite(+p.lateMove) && p.lateMove != null ? Math.floor(+p.lateMove) : 20)),lateRate:boundedRate(p.lateRate,.5),lateReverse:!!p.lateReverse};
   }
   var GRID_RATES=[.25,.5,1,2,4];
   function snapRate(v){return GRID_RATES.reduce((best,n)=>Math.abs(Math.log(n/v))<Math.abs(Math.log(best/v))?n:best,1);}
@@ -320,7 +321,7 @@
     if(p.mode==="free"){factor=1;}
     else if(p.mode==="grid"){speed=snapRate(speed);var source=p.sourceBpm,group=G(t.group)||cur||{};if(!source&&p.sourceBars){var dur=bufs[t.id]?.duration||t._dur;if(dur)source=p.sourceBars*quarterBeats(group)*60/dur;}if(source&&clock?.target)factor=clock.target/source;}
     else if(p.follow&&p.sourceBpm&&clock&&clock.syncTarget){factor=clock.syncTarget/p.sourceBpm;}
-    return {rate:Math.max(.0625,Math.min(16,speed*factor)),reverse:late?p.lateReverse:p.reverse};
+    return {rate:Math.max(.0625,Math.min(16,speed*factor)),reverse:late?p.lateReverse:p.reverse,pitch:p.pitch*100,warp:p.warp};
   }
   function audioFor(b,reverse) {
     if (!reverse) { return b; }
@@ -372,19 +373,19 @@
     return {active:active,dispose:function(){oscillators.forEach(function(o){try{o.stop();}catch(e){}});nodes.forEach(function(n){try{n.disconnect();}catch(e){}});}};
   }
   function lfoOptions(selected) { return LFO_TYPES.map(function(x){return '<option value="'+x[0]+'"'+(selected===x[0]?" selected":"")+'>'+x[1]+'</option>';}).join(""); }
+  function sourceFor(t,buffer,settings){var pb=playbackConfig(t),ed=E.data(t,project),needs= Math.abs(settings.rate-1)>.0001||Math.abs(settings.pitch||0)>.0001||modulationConfig(t).pitchOn||E.active(ed,"pitch")||E.active(ed,"humanize");if(pb.warp&&needs&&warpAvailable){var n=new AudioWorkletNode(ctx,"react-warp",{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[Math.min(2,buffer.numberOfChannels)],processorOptions:{channels:Array.from({length:Math.min(2,buffer.numberOfChannels)},(_,i)=>buffer.getChannelData(i)),rate:buffer.sampleRate,loop:!!t.loop},parameterData:{speed:settings.rate,detune:settings.pitch||0}});n.playbackRate=n.parameters.get("speed");n.detune=n.parameters.get("detune");n.loop=!!t.loop;n.start=(at=ctx.currentTime,off=0)=>n.port.postMessage({start:at,offset:off});n.stop=(at=ctx.currentTime)=>n.port.postMessage({stop:at});n.port.onmessage=e=>{if(e.data==="ended"&&n.onended)n.onended()};n._warped=true;return n;}if(pb.warp&&needs&&!warpAvailable&&!warpWarning){warpWarning=true;toast("Warp unavailable in this browser; using normal resampling.");}var n=ctx.createBufferSource();n.buffer=buffer;n.playbackRate.value=settings.rate;n.detune.value=settings.pitch||0;n.loop=!!t.loop;return n;}
   function startTrack(t, at, offset, fadeIn, sourceOffset, preserveFX) {
     var b = bufs[t.id]; if (!b) { return; }
-    var settings=playbackSettings(t,move(),activeClock), bu = bus(t,!preserveFX), src = ctx.createBufferSource(), g = ctx.createGain();
-    src.buffer = audioFor(D.granular(ctx,b,D.chain(t,project,"track"),Math.random()),settings.reverse); src.playbackRate.value=settings.rate; src.loop=!!t.loop;
+    var settings=playbackSettings(t,move(),activeClock), bu = bus(t,!preserveFX), src = sourceFor(t,audioFor(D.granular(ctx,b,D.chain(t,project,"track"),Math.random()),settings.reverse),settings), g = ctx.createGain();
     var modulation=attachModulation(t,src,g,at);if(modulation.active&&!fadeIn){fadeIn=.02;}
     var v = Math.max(0, +t.vol);
     if (fadeIn) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + fadeIn); } else { g.gain.setValueAtTime(v, at); }
     var elapsed=Math.max(0,offset||0)*settings.rate;
     if(!t.loop&&sourceOffset==null&&elapsed>=b.duration){modulation.dispose();try{src.disconnect();g.disconnect();}catch(e){}return;}
     var off = sourceOffset == null ? (elapsed%b.duration) : Math.max(0,Math.min(b.duration-1/b.sampleRate,sourceOffset));
-    var insert=ctx.createGain(),deviceFx=D.attach(ctx,insert,bu.entry,[]);var envelope=E.apply(ctx,t,project,src,g,insert,at,(src.loop?b.duration:b.duration-off)/settings.rate,{offset:off/b.duration,reverse:settings.reverse,loop:src.loop,limit:Math.max(0,nextAt-at)});
+    var insert=ctx.createGain(),deviceFx=D.attach(ctx,insert,bu.entry,[]);var envelope=E.apply(ctx,t,project,src,g,insert,at,(src.loop?b.duration:b.duration-off)/settings.rate,{offset:off/b.duration,reverse:settings.reverse,loop:src.loop,pitchBase:settings.pitch,limit:Math.max(0,nextAt-at)});
     src.start(at, off);
-    var rec = { src: src, g: g, at:at,offset:off,rate:settings.rate,reverse:settings.reverse,loop:src.loop };
+    var rec = { src: src, g: g, at:at,offset:off,rate:settings.rate,pitch:settings.pitch,warp:settings.warp,reverse:settings.reverse,loop:src.loop };
     src.onended = function () { setTimeout(function(){deviceFx.dispose()},5500);envelope.dispose(); modulation.dispose();try{src.disconnect();g.disconnect();}catch(e){} if (live[t.id] === rec) { delete live[t.id]; paintState(); } };
     live[t.id] = rec;
   }
@@ -394,13 +395,13 @@
     delete live[id];
   }
   var pendingRates=new Set(),lastRateBar=-1;
-  function changeVoice(t,at,align){var b=bufs[t.id],r=live[t.id];if(!b||!r)return;var setting=playbackSettings(t,move(),activeClock);if(Math.abs(setting.rate-r.rate)<.00001&&setting.reverse===r.reverse)return;var pos=originalPosition(r,b,at),off=setting.reverse?b.duration-pos:pos;if(align&&t.group!=="free"){var phase=Math.max(0,at-loopStart)*setting.rate;off=phase%b.duration;if(!t.loop&&phase>=b.duration){stopTrack(t.id,at,.05);return;}}stopTrack(t.id,at,.05);startTrack(t,at,0,.05,off,true);}
+  function changeVoice(t,at,align){var b=bufs[t.id],r=live[t.id];if(!b||!r)return;var setting=playbackSettings(t,move(),activeClock);if(Math.abs(setting.rate-r.rate)<.00001&&setting.reverse===r.reverse&&setting.pitch===r.pitch&&setting.warp===r.warp)return;var pos=originalPosition(r,b,at),off=setting.reverse?b.duration-pos:pos;if(align&&t.group!=="free"){var phase=Math.max(0,at-loopStart)*setting.rate;off=phase%b.duration;if(!t.loop&&phase>=b.duration){stopTrack(t.id,at,.05);return;}}stopTrack(t.id,at,.05);startTrack(t,at,0,.05,off,true);}
   function requestRateChange(t){if(playing&&live[t.id]){if(playbackConfig(t).mode==="free"&&!paused&&ctx&&live[t.id].at<=ctx.currentTime){changeVoice(t,ctx.currentTime+.025,false);pendingRates.delete(t.id);}else pendingRates.add(t.id);}if(pv&&pv.id===t.id){toast("Preview changes apply on its next launch.");}}
   function setLaneRate(t,mode,rate){var p=t.playback||(t.playback={});p.syncMode=mode;p.syncSource=mode!=="free";p.rate=mode==="grid"?snapRate(boundedRate(rate,1)):boundedRate(rate,1);changed();requestRateChange(t);if(sel.kind==="track"&&sel.id===t.id&&$("tRate")){ $("tRate").value=p.rate;if($("tFollow"))$("tFollow").checked=mode!=="free";if($("tSyncMode"))$("tSyncMode").value=mode;$("tRate").dispatchEvent(new Event("input",{bubbles:true}));}return p.rate;}
   function syncTransforms(at) {
     Object.keys(live).forEach(function(id){
       var t=byId(id),b=bufs[id],r=live[id];if(!t||!b||!r||!eligibleTrack(t)||pendingRates.has(id)){return;}
-      var setting=playbackSettings(t,move(),activeClock); if (Math.abs(setting.rate-r.rate)<.00001 && setting.reverse===r.reverse){return;}
+      var setting=playbackSettings(t,move(),activeClock); if (Math.abs(setting.rate-r.rate)<.00001 && setting.reverse===r.reverse&&setting.pitch===r.pitch&&setting.warp===r.warp){return;}
       var pos=originalPosition(r,b,at),offset=setting.reverse?b.duration-pos:pos;
       if (sourcePosition(r,b,at)>=b.duration) { return; }
       stopTrack(id,at,.10);startTrack(t,at,0,.10,offset,true);
@@ -536,7 +537,7 @@
     setPlayUI(true);
     var list = tracksOf(first.id).concat(tracksOf("free")).filter(function (t) { return sourceOf(t) !== "Missing"; }), done = 0;
     setStatus("Loading " + first.name + " 0/" + list.length);
-    Promise.all(list.map(function (t) { return load(t).then(function (b) { done++; if(generation===playGeneration&&playing)setStatus("Loading " + first.name + " " + done + "/" + list.length); return b; }); })).then(function (res) {
+    Promise.all(list.map(function (t) { return load(t).then(function (b) { done++; if(generation===playGeneration&&playing)setStatus("Loading " + first.name + " " + done + "/" + list.length); return b; }); })).then(async function (res) {await warpReady;
       if (!playing || generation!==playGeneration) { return; }
       var bad = res.filter(function (b) { return !b; }).length;
       if (!queuedGroup) { queuedGroup = first; }
@@ -780,7 +781,8 @@
     if ($("noMatches")) { $("noMatches").hidden = !query || shown > 0 || !total; }
   }
   function paintSections(t,el){var root=el.querySelector(".section-lines"),p=playbackConfig(t);if(!root)return;root.innerHTML="";if(!t.sectionBars||!p.sourceBars)return;for(var i=0;i<p.sourceBars&&i/t.sectionBars<128;i+=t.sectionBars){var b=document.createElement("span");b.style.left=i/p.sourceBars*100+"%";b.textContent=""+(i+1);b.title="Section starts at bar "+(i+1);root.appendChild(b);}}
-  function trackMenu(t,x,y){var old=$("trackContext");if(old)old.remove();var el=document.createElement("div");el.id="trackContext";el.className="track-context";var item=function(label,fn){var b=document.createElement("button");b.textContent=label;b.onclick=function(){el.remove();fn();};el.append(b);};item("Track settings",function(){openTrack(t)});item("Solo · S",function(){toggleTrackFlag(t,"solo")});item("Mute · M",function(){toggleTrackFlag(t,"mute")});item("Queue · Q",function(){queueTrack(t)});item("Add tag…",function(){ask("Add tag to "+t.name,"","Add").then(function(v){if(v&&v.trim()){t.tags=Array.from(new Set((t.tags||[]).concat(v.trim())));changed();renderMain();openTrack(t);}});});item("Edit tags / rules",function(){scoreDetail="rules";openTrack(t)});item("Draw automation",function(){var a=Array.from(document.querySelectorAll("[data-env]")).find(b=>b.dataset.env===t.id);if(a&&!expandedEnv.has(t.id))a.click();});var heading=document.createElement("strong");heading.textContent="Add effect";el.append(heading);Object.keys(D.defs).filter(k=>!D.defs[k].midi&&!D.defs[k].source).sort((a,b)=>D.defs[a].name.localeCompare(D.defs[b].name)).forEach(k=>item(D.defs[k].name,function(){addScoreDevice(t,"device",k,"track")}));document.body.append(el);el.style.left=Math.max(4,Math.min(x,innerWidth-el.offsetWidth-5))+"px";el.style.top=Math.max(4,Math.min(y,innerHeight-el.offsetHeight-5))+"px";}
+  function renameTrack(t){ask("Rename track",t.name,"Rename").then(function(name){if(name&&name.trim()){t.name=name.trim();changed();renderSide();renderMain();openTrack(t);}});}
+  function trackMenu(t,x,y){var old=$("trackContext");if(old)old.remove();var el=document.createElement("div");el.id="trackContext";el.className="track-context";var item=function(label,fn){var b=document.createElement("button");b.textContent=label;b.onclick=function(){el.remove();fn();};el.append(b);};item("Rename…",function(){renameTrack(t)});item("Track settings",function(){openTrack(t)});item("Solo · S",function(){toggleTrackFlag(t,"solo")});item("Mute · M",function(){toggleTrackFlag(t,"mute")});item("Queue · Q",function(){queueTrack(t)});item("Add tag…",function(){ask("Add tag to "+t.name,"","Add").then(function(v){if(v&&v.trim()){t.tags=Array.from(new Set((t.tags||[]).concat(v.trim())));changed();renderMain();openTrack(t);}});});item("Edit tags / rules",function(){scoreDetail="rules";openTrack(t)});item("Draw automation",function(){var a=Array.from(document.querySelectorAll("[data-env]")).find(b=>b.dataset.env===t.id);if(a&&!expandedEnv.has(t.id))a.click();});var heading=document.createElement("strong");heading.textContent="Add effect";el.append(heading);Object.keys(D.defs).filter(k=>!D.defs[k].midi&&!D.defs[k].source).sort((a,b)=>D.defs[a].name.localeCompare(D.defs[b].name)).forEach(k=>item(D.defs[k].name,function(){addScoreDevice(t,"device",k,"track")}));document.body.append(el);el.style.left=Math.max(4,Math.min(x,innerWidth-el.offsetWidth-5))+"px";el.style.top=Math.max(4,Math.min(y,innerHeight-el.offsetHeight-5))+"px";}
   document.addEventListener("pointerdown",function(e){var m=$("trackContext");if(m&&!m.contains(e.target))m.remove();});
   function renderMain() {
     var g = G(sel.group) || cfg.groups[0]; if (!g) { $("main").innerHTML = '<div class="empty">Add a group to start.</div>'; return; }
@@ -812,7 +814,7 @@
       el.querySelector(".track-wave").append(panel);
       if(toggle&&panel){var mount=function(){E.mount(panel,t,project,changed,{entry:true,peaks:function(){return peaks[t.id]}})};toggle.onclick=function(e){e.stopPropagation();panel.hidden=!panel.hidden;if(panel.hidden)expandedEnv.delete(t.id);else{expandedEnv.add(t.id);mount()}};if(!panel.hidden)mount();}
       el.ondragover=function(e){if(Array.from(e.dataTransfer.types).some(function(x){return x==="application/x-react-fragment"||x==="application/x-react-device"||x==="application/x-react-stack"})){e.preventDefault();e.stopPropagation();if(e.dataTransfer.types.includes("application/x-react-fragment")){var r=el.getBoundingClientRect();el.classList.toggle("drop-after",e.clientY>r.top+r.height/2);el.classList.toggle("drop-before",e.clientY<=r.top+r.height/2);}}};el.ondragleave=function(){el.classList.remove("drop-after","drop-before")};el.ondrop=function(e){var moved=e.dataTransfer.getData("application/x-react-fragment");el.classList.remove("drop-after","drop-before");if(moved){e.preventDefault();e.stopPropagation();var r=el.getBoundingClientRect();reorderTrack(moved,t.id,e.clientY>r.top+r.height/2);return;}var device=e.dataTransfer.getData("application/x-react-device"),stack=e.dataTransfer.getData("application/x-react-stack");if(!device&&!stack)return;e.preventDefault();e.stopPropagation();addScoreDevice(t,device?"device":"stack",device||stack,"track");};
-      var info=el.querySelector('.info');if(info){info.title='Drag to reorder track or move it to a group';info.draggable=true;info.ondragstart=function(e){e.dataTransfer.setData('application/x-react-fragment',t.id);e.dataTransfer.effectAllowed='copy'};}
+      var nameEl=el.querySelector(".tn strong");if(nameEl){nameEl.title="Double-click to rename";nameEl.ondblclick=e=>{e.preventDefault();e.stopPropagation();renameTrack(t)}}var info=el.querySelector('.info');if(info){info.title='Drag to reorder track or move it to a group';info.draggable=true;info.ondragstart=function(e){e.dataTransfer.setData('application/x-react-fragment',t.id);e.dataTransfer.effectAllowed='copy'};}
       paintSections(t,el);el.oncontextmenu=function(e){if(e.target.closest("input,select,textarea"))return;e.preventDefault();trackMenu(t,e.clientX,e.clientY);};drawWave(t);
     });
     $("main").querySelectorAll(".qbtn").forEach(function (b) { b.onclick = function () { queueTrack(byId(b.dataset.q)); }; });
@@ -950,7 +952,7 @@
   function compactScore(t){var insp=$("insp"),tabs=document.createElement("nav"),sections={},current="mix";tabs.className="score-detail-tabs";var labels={mix:"Track",sound:"Source",rules:"Rules",env:"Automation",mod:"LFO",notes:"Notes",actions:"Actions"};Object.keys(labels).forEach(function(k){var b=document.createElement("button");b.className="btn";b.title=labels[k];b.textContent=labels[k];b.dataset.tab=k;tabs.append(b);var d=document.createElement("div");d.className="compact-section";d.dataset.section=k;sections[k]=d;});
     var nodes=Array.from(insp.children),map={"Sound":"sound","Playback / tempo":"mix","Mix":"mix","When it can play":"rules","Sample automation":"env","Modulation":"mod","Notes":"notes","Effects":"effects","Actions":"actions"};nodes.forEach(function(n,i){if(i===0)return;if(n.tagName==="H4"){current=map[n.textContent]||current;n.hidden=true;}if(sections[current])sections[current].append(n);else n.remove();});insp.append(tabs);Object.values(sections).forEach(function(d){insp.append(d)});var b=document.createElement("div");var redraw=function(){compactShow(scoreDetail);};
     function compactShow(k){scoreDetail=k;scoreDeviceScope="track";Object.keys(sections).forEach(function(key){sections[key].hidden=key!==k});tabs.querySelectorAll("button").forEach(function(x){x.classList.toggle("on",x.dataset.tab===k)});if(k==="trackfx"){var scope="track";D.rackPanel(b,t,project,scope,function(){changed();if(scope==="track"&&ctx&&buses[t.id])bus(t)},function(){renderSide();compactShow(k)})}if(k==="env")E.mount($("trackEnvelope"),t,project,changed,{entry:true,peaks:function(){return peaks[t.id]}});}
-    tabs.querySelectorAll("button").forEach(function(b){b.onclick=function(){compactShow(b.dataset.tab)}});var defaults={tSourceBpm:"",tRate:playbackConfig({}).rate,tLateMove:playbackConfig({}).lateMove,tLateRate:playbackConfig({}).lateRate,tVol:80,tCh:100,tMin:0,tMax:999,tIMin:0,tIMax:100,modPitchDepth:modulationConfig({}).pitchDepth,modPitchPeriod:modulationConfig({}).pitchPeriod,modVolumeDepth:modulationConfig({}).volumeDepth,modVolumePeriod:modulationConfig({}).volumePeriod,modPeriodVariance:modulationConfig({}).periodVariance};
+    tabs.querySelectorAll("button").forEach(function(b){b.onclick=function(){compactShow(b.dataset.tab)}});var defaults={tSourceBpm:"",tRate:playbackConfig({}).rate,tPitch:0,tLateMove:playbackConfig({}).lateMove,tLateRate:playbackConfig({}).lateRate,tVol:80,tCh:100,tMin:0,tMax:999,tIMin:0,tIMax:100,modPitchDepth:modulationConfig({}).pitchDepth,modPitchPeriod:modulationConfig({}).pitchPeriod,modVolumeDepth:modulationConfig({}).volumeDepth,modVolumePeriod:modulationConfig({}).volumePeriod,modPeriodVariance:modulationConfig({}).periodVariance};
     Object.keys(defaults).forEach(function(id){var el=$(id);if(el)el.dataset.default=defaults[id]});
     var fxDefaults=fxOff();insp.querySelectorAll("input[data-fx][type=range]").forEach(function(el){el.dataset.default=fxDefaults[el.dataset.fx][el.dataset.p]});
     ["mix","mod","rules"].forEach(function(k){D.knobs(sections[k])});compactShow(sections[scoreDetail]?scoreDetail:"mix");
@@ -976,10 +978,11 @@
       '<div class="fld"><span>Sections (bars)</span><div class="pair">'+num("tSectionBars",t.sectionBars||4,1,1,128)+'<button class="btn" id="tSections">Auto sections</button></div></div><div class="row"><button class="btn" id="tSafeGrid" title="Use source timing as the group clock; allow transitions at section boundaries">Use safe grid</button><button class="btn" id="tClearSections">Clear</button></div>' +
        '<div class="fld"><span>Timing</span><input type="checkbox" id="tFollow" hidden '+(pb.mode!=="free"?" checked":"")+'><select id="tSyncMode" aria-label="Track timing mode"><option value="grid" '+(pb.mode==="grid"?"selected":"")+'>Grid lock</option><option value="free" '+(pb.mode==="free"?"selected":"")+'>Free speed</option>'+(pb.mode==="legacy"?'<option value="legacy" selected>Original timing</option>':'')+'</select></div>' +
       '<div class="fld"><span>Speed</span><div class="pair">'+num("tRate",pb.rate,0.05,0.25,4)+' ×</div></div>' +
+      '<div class="fld"><span>Pitch (semitones)</span>'+num("tPitch",pb.pitch,.1,-24,24)+'</div><div class="fld"><span>Warp</span><label class="row"><input type="checkbox" id="tWarp"'+(pb.warp?" checked":"")+'> Independent pitch / speed</label></div>' +
       '<div class="fld"><span>Reverse</span><label class="row"><input type="checkbox" id="tReverse"'+(pb.reverse?" checked":"")+'> Play backwards</label></div>' +
       '<div class="fld"><span>Later in progression</span><label class="row"><input type="checkbox" id="tLate"'+(pb.late?" checked":"")+'> Change playback</label></div>' +
       '<div id="tLateFields"'+(pb.late?"":" hidden")+'><div class="fld"><span>From '+esc(progressLabel())+'</span>'+num("tLateMove",pb.lateMove,1,0,999)+'</div><div class="fld"><span>Later speed</span><div class="pair">'+num("tLateRate",pb.lateRate,0.05,0.25,4)+' ×</div></div><div class="fld"><span>Later reverse</span><label class="row"><input type="checkbox" id="tLateReverse"'+(pb.lateReverse?" checked":"")+'> Play backwards</label></div></div>' +
-       '<p class="note">Grid lock follows source BPM when known, with ¼×, ½×, 1×, 2× or 4× speed at the next bar. Free speed is independent. Speed changes pitch; preview uses manual speed.</p>' +
+       '<p class="note">Grid lock follows source BPM when known, with ¼×, ½×, 1×, 2× or 4× speed at the next bar. Free speed is independent. Warp separates speed and pitch. Turn Warp off for tape-style resampling; preview uses manual speed.</p>' +
       "<h4>Mix</h4>" +
       '<div class="fld"><span>Volume</span>' + slider("tVol", Math.round(t.vol * 100), 0, 150, "") + "</div>" +
       '<div class="fld"><span>Chance each loop</span>' + num("tCh", t.chance, 0.1, 0, 100) + '<span class="visually-hidden" id="tChOut">' + t.chance + '%</span>' + "</div>" +
@@ -1024,12 +1027,12 @@
     ["modPitchOn","modPitchType","modPitchDepth","modPitchPeriod","modVolumeOn","modVolumeType","modVolumeDepth","modVolumePeriod","modRandomPhase","modPeriodVariance"].forEach(function(id){$(id).onchange=saveModulation;});
     function savePlayback() {
       var old=playbackConfig(t), source=+$("tSourceBpm").value,bars=+$("tSourceBars").value,mode=$("tSyncMode").value;
-      t.playback={syncMode:mode,rate:mode==="grid"?snapRate(boundedRate($("tRate").value,old.rate)):boundedRate($("tRate").value,old.rate),reverse:$("tReverse").checked,syncSource:mode==="grid"||(mode==="legacy"&&old.follow),sourceBpm:source>=20&&source<=400?source:0,sourceBars:bars>0&&Number.isFinite(bars)?bars:0,late:$("tLate").checked,lateMove:Math.max(0,Math.min(999,Math.floor(+$("tLateMove").value||0))),lateRate:mode==="grid"?snapRate(boundedRate($("tLateRate").value,old.lateRate)):boundedRate($("tLateRate").value,old.lateRate),lateReverse:$("tLateReverse").checked};
+      t.playback={warp:$("tWarp").checked,pitch:lfoNumber($("tPitch").value,-24,24,0),syncMode:mode,rate:mode==="grid"?snapRate(boundedRate($("tRate").value,old.rate)):boundedRate($("tRate").value,old.rate),reverse:$("tReverse").checked,syncSource:mode==="grid"||(mode==="legacy"&&old.follow),sourceBpm:source>=20&&source<=400?source:0,sourceBars:bars>0&&Number.isFinite(bars)?bars:0,late:$("tLate").checked,lateMove:Math.max(0,Math.min(999,Math.floor(+$("tLateMove").value||0))),lateRate:mode==="grid"?snapRate(boundedRate($("tLateRate").value,old.lateRate)):boundedRate($("tLateRate").value,old.lateRate),lateReverse:$("tLateReverse").checked};
       $("tRate").value=t.playback.rate;$("tLateRate").value=t.playback.lateRate;$("tLateMove").value=t.playback.lateMove;
       $("tSourceBpm").value=t.playback.sourceBpm||"";$("tSourceBars").value=t.playback.sourceBars||"";
       $("tLateFields").hidden=!t.playback.late;changed();requestRateChange(t);relane();
     }
-    ["tSourceBpm","tSourceBars","tSyncMode","tRate","tReverse","tLate","tLateMove","tLateRate","tLateReverse"].forEach(function(id){$(id).onchange=savePlayback;});
+    ["tSourceBpm","tSourceBars","tSyncMode","tRate","tPitch","tWarp","tReverse","tLate","tLateMove","tLateRate","tLateReverse"].forEach(function(id){$(id).onchange=savePlayback;});
     $("tSections").onclick=function(){var pb=playbackConfig(t);if(!pb.sourceBars||!pb.sourceBpm){toast("Enter source BPM and bars first.");return;}t.sectionBars=Math.max(1,Math.min(128,Math.floor(+$("tSectionBars").value||4)));changed();relane();};
     $("tClearSections").onclick=function(){delete t.sectionBars;changed();relane();};
     $("tSafeGrid").onclick=function(){var p=playbackConfig(t),g=G(t.group);if(!g||g.free||!p.sourceBpm||!p.sourceBars){toast("Set source BPM and bars in a timed group first.");return;}var dur=bufs[t.id]?.duration||t._dur;if(!dur){load(t).then(function(b){if(b&&$("tSafeGrid")&&sel.id===t.id)$("tSafeGrid").click();else toast("Source duration unavailable.");});return;}var expected=p.sourceBars*quarterBeats(g)*60/p.sourceBpm;if(dur&&Math.abs(dur-expected)>Math.max(.4,dur*.03)){toast("Source BPM and bars disagree with the audio length.");return;}if(playing||pv){toast("Stop playback before changing the safe grid.");return;}t.sectionBars=Math.max(1,Math.min(128,Math.floor(+$("tSectionBars").value||4)));g.bars=p.sourceBars;g.bpm=p.sourceBpm;g.clockMode="tempo";g.quant=t.sectionBars;g.sectionGrid=true;changed();relane();toast("Safe group transitions every "+g.quant+" bars.");};
@@ -1098,12 +1101,12 @@
     if(playing||paused)stop();else stopPreview();
     ensureCtx(); if (ctx.state === "suspended") { ctx.resume(); } iosUnlock();
     var generation=++previewGeneration;pv={id:t.id,src:null};paintPreview();setStatus("Loading "+t.name);
-    load(t).then(function(b){
-      if(generation!==previewGeneration||!pv||pv.id!==t.id)return;
+    load(t).then(async function(b){
+      await warpReady;if(generation!==previewGeneration||!pv||pv.id!==t.id)return;
       if(!b){stopPreview();setStatus("Ready");toast("That sound didn't load");return;}
-      refreshMaster(true);ensureReturns(true);var pb=playbackConfig(t),settings={rate:pb.rate,reverse:pb.reverse};
-      var s=ctx.createBufferSource(),g=ctx.createGain();g.gain.value=t.vol;s.buffer=audioFor(D.granular(ctx,b,D.chain(t,project,"track"),Math.random()),settings.reverse);s.playbackRate.value=settings.rate;s.loop=!!t.loop;
-      var at=ctx.currentTime+.02,modulation=attachModulation(t,s,g,at),insert=ctx.createGain(),clipFx=D.attach(ctx,insert,bus(t,true).entry,[]),envelope=E.apply(ctx,t,project,s,g,insert,at,b.duration/settings.rate,{reverse:settings.reverse,loop:s.loop,limit:600});
+      refreshMaster(true);ensureReturns(true);var pb=playbackConfig(t),settings={rate:pb.rate,reverse:pb.reverse,warp:pb.warp,pitch:pb.pitch*100};
+      var s=sourceFor(t,audioFor(D.granular(ctx,b,D.chain(t,project,"track"),Math.random()),settings.reverse),settings),g=ctx.createGain();g.gain.value=t.vol;
+      var at=ctx.currentTime+.02,modulation=attachModulation(t,s,g,at),insert=ctx.createGain(),clipFx=D.attach(ctx,insert,bus(t,true).entry,[]),envelope=E.apply(ctx,t,project,s,g,insert,at,b.duration/settings.rate,{reverse:settings.reverse,loop:s.loop,pitchBase:settings.pitch,limit:600});
       pv.src=s;pv.g=g;paintPreview();setStatus("Preview · "+t.name+" · "+settings.rate+"×");
       s.onended=function(){setTimeout(function(){clipFx.dispose()},5500);envelope.dispose();modulation.dispose();try{s.disconnect();g.disconnect()}catch(e){}if(pv&&pv.src===s){pv=null;paused=false;paintPreview();setStatus("Ready");}};
       s.start(at);

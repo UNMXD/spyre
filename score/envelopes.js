@@ -33,7 +33,7 @@ function apply(ctx,owner,project,source,output,destination,at,seconds,opts={}){
  const span=Math.max(.005,seconds),start=clamp(opts.offset||0,0,1),repeat=!!opts.loop,limit=Math.max(span,Math.min(600,opts.limit||span)),phase=rand*Math.PI*2;
  function curve(param,fn){const cycles=repeat?Math.min(256,Math.ceil(limit/span)):1;const count=Math.min(16385,Math.max(65,cycles*65));const a=new Float32Array(count);const total=repeat?Math.min(limit,cycles*span):span;for(let i=0;i<count;i++){let elapsed=i/(count-1)*total,x=repeat?(start+elapsed/span)%1:start+(1-start)*(i/(count-1));if(opts.reverse)x=1-x;a[i]=fn(x,elapsed)}param.setValueCurveAtTime(a,at,Math.max(.005,total));}
  curve(gain.gain,(x,t)=>Math.max(0,(volume?value(d,'volume',x)/100:1)*(1+(human?value(d,'humanize',x)/100*.06*Math.sin(phase+t*2.1)*chance(x):0))));
- if(human||pitch)curve(source.detune,(x,t)=>(pitch?value(d,'pitch',x)-50:0)+(human?value(d,'humanize',x)/100*12*Math.sin(phase+t*1.9)*chance(x):0));
+ if(human||pitch)curve(source.detune,(x,t)=>(opts.pitchBase||0)+(pitch?value(d,'pitch',x)-50:0)+(human?value(d,'humanize',x)/100*12*Math.sin(phase+t*1.9)*chance(x):0));
  let rev=null;
  if(wet){let send=ctx.createGain();rev=ctx.createConvolver();rev.buffer=ir(ctx);gain.connect(send);send.connect(rev);rev.connect(destination);nodes.push(send,rev);curve(send.gain,x=>value(d,'reverb',x)/100*(.5+.5*rand)*chance(x))}
  return {dispose(){if(rev&&!(ctx instanceof (window.OfflineAudioContext||Function))){setTimeout(()=>nodes.forEach(n=>{try{n.disconnect()}catch{}}),1750)}else if(!rev)nodes.forEach(n=>{try{n.disconnect()}catch{}})}};
