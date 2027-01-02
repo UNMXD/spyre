@@ -180,7 +180,7 @@
   var ctx = null, masterG = null, masterFader=null, masterFXGraph=null, masterSignature="", masterMeter=null, analyser = null, reverb = null, delay = null, delayFb = null;
   var bufs = {}, loading = {}, peaks = {}, buses = {}, returnBuses={};
   var playing = false, cur = null, loopStart = 0, loopLen = 0, nextAt = 0, playGeneration = 0;
-  var live = {}, lastQ = -1, wasIn = {}, activeClock = null;
+  var live = {}, lastQ = -1, wasIn = {}, activeClock = null, appliedMove = null;
   var reverseCache = new WeakMap(),warpReady=null,warpAvailable=false,warpWarning=false;
   var queued = {}, queuedGroup = null;
   function G(id) { for (var i = 0; i < cfg.groups.length; i++) { if (cfg.groups[i].id === id) { return cfg.groups[i]; } } return null; }
@@ -448,7 +448,7 @@
       var old = cur; if (old) { setTimeout(function () { tracksOf(old.id).forEach(function (t) { if (!live[t.id] && cur !== old) { delete bufs[t.id]; } }); }, Math.max(0, at - ctx.currentTime + 2) * 1000); }
     }
     refreshMaster(true,at);ensureReturns(true,at); cur = g; var baseLen = groupLen(g) || 30; activeClock = clockFor(g,baseLen,tempoDelta());
-    loopLen = baseLen / activeClock.factor; loopStart = at; nextAt = at + loopLen; lastQ = 0;lastRateBar=-1;pendingRates.clear();
+    loopLen = baseLen / activeClock.factor; loopStart = at; nextAt = at + loopLen; lastQ = 0;lastRateBar=-1;appliedMove=move();pendingRates.clear();
     var on = [], off = [];
     tracksOf(g.id).forEach(function (t) {
       var roll = chanceRoll(), forced = !!queued[t.id], hit = forced || (eligibleTrack(t) && roll < entryChance(t,0));
@@ -464,7 +464,7 @@
       else if (eligibleTrack(t)) { off.push(esc(t.name) + " (" + rollLabel(roll) + "&ge;" + Math.round(entryChance(t,0)*100)/100 + ")"); }
     });
     tracksOf("free").forEach(function (t) {
-      var roll = chanceRoll(), fq = !!queued[t.id]; delete queued[t.id];
+      var roll = chanceRoll(), fq = !!queued[t.id]; delete queued[t.id]; wasIn[t.id]=eligibleTrack(t);
       if ((fq || (eligibleTrack(t) && roll < entryChance(t,0))) && !live[t.id] && bufs[t.id]) { startTrack(t, at, 0, 0); rollFx(t, at); on.push("&#9733; " + esc(t.name) + (fq ? " (queued)" : "")); }
     });
     syncTransforms(at);
@@ -474,27 +474,37 @@
   }
   /* Between loop lines: at each entry point, tracks that just became allowed
      roll and come in on the beat; tracks no longer allowed fade out. */
-  function quantPoint(at) {
+  // Move changes are evaluated on the next musical bar, independently of the
+  // longer group entry grid. A chance is rolled once when a layer becomes eligible.
+  function quantPoint(at,progressOnly) {
     var g = cur; if (!g) { return; }
-    if(g.sectionGrid&&queuedGroup&&queuedGroup!==g&&cfg.repeatScore!==false){var need=tracksOf(queuedGroup.id).filter(t=>sourceOf(t)!=="Missing");if(need.length&&need.every(t=>bufs[t.id])){planLoop(at,true);return;}}
-    tracksOf(g.id).concat(tracksOf("free")).forEach(function (t) {
+    if(!progressOnly&&g.sectionGrid&&queuedGroup&&queuedGroup!==g&&cfg.repeatScore!==false){var need=tracksOf(queuedGroup.id).filter(t=>sourceOf(t)!=="Missing");if(need.length&&need.every(t=>bufs[t.id])){planLoop(at,true);return;}}
+    var candidates=tracksOf(g.id).concat(tracksOf("free"));
+    if(!progressOnly)candidates.forEach(function (t) {
       if (!queued[t.id] || !bufs[t.id]) { return; }
       delete queued[t.id];
       if (live[t.id]) { return; }
       var off = t.group === "free" ? 0 : Math.max(0,at - loopStart);
-      startTrack(t, at, off, 0.05); rollFx(t, at); wasIn[t.id] = true;
-      logLine("<b>" + esc(t.name) + "</b> comes in (queued).");
+      startTrack(t, at, off, 0.05); if(live[t.id]){rollFx(t, at);wasIn[t.id] = true;logLine("<b>" + esc(t.name) + "</b> comes in (queued).");}
     });
-    tracksOf(g.id).forEach(function (t) {
-      var ok = eligibleTrack(t);
-      if (ok && (!wasIn[t.id] || E.active(E.data(t,project),"entry")) && !live[t.id] && bufs[t.id]) {
+    candidates.forEach(function (t) {
+      var ok = eligibleTrack(t), newlyAllowed=!wasIn[t.id];
+      if (ok && (newlyAllowed || (!progressOnly&&E.active(E.data(t,project),"entry"))) && !live[t.id]) {
+        if(!bufs[t.id]){if(sourceOf(t)!=="Missing")load(t);return;}
         var roll = chanceRoll();
-        if (roll < entryChance(t, Math.max(0, Math.min(1,(at-loopStart)/loopLen)))) { startTrack(t, at, Math.max(0,at - loopStart), 0.08); rollFx(t, at); logLine("<b>" + esc(t.name) + "</b> comes in on the beat (move " + move() + ")."); }
+        if (roll < entryChance(t, Math.max(0, Math.min(1,(at-loopStart)/loopLen)))) {
+          var off=t.group==="free"?0:Math.max(0,at-loopStart);
+          // An aligned one-shot may have finished before this trigger; launch it
+          // from its own beginning at the bar instead of silently discarding it.
+          if(newlyAllowed&&!t.loop&&off*playbackSettings(t,move(),activeClock).rate>=bufs[t.id].duration)off=0;
+          startTrack(t,at,off,.08);
+          if(live[t.id]){rollFx(t,at);logLine("<b>"+esc(t.name)+"</b> comes in on the beat ("+esc(progressLabel())+" "+move()+").");}
+        }
       }
-      if (!ok && live[t.id]) { stopTrack(t.id, at, 1.5); logLine("<b>" + esc(t.name) + "</b> fades out."); }
+      if (!ok && live[t.id]) { stopTrack(t.id, at, 0.45); logLine("<b>" + esc(t.name) + "</b> fades out."); }
       wasIn[t.id] = ok;
     });
-    syncTransforms(at); paintAll();
+    syncTransforms(at);appliedMove=move(); paintAll();
   }
   function qLenOf(g) { var barLen = loopLen / Math.max(1, activeClock?.bars||+g.bars||1); return { bar: barLen, q: barLen * Math.max(1, activeClock?.quant||+g.quant||1) }; }
   function sched() {
@@ -506,7 +516,11 @@
     if (cur && loopLen) {
       var L = qLenOf(cur), qi = Math.floor((now + 0.3 - loopStart) / L.q);
       var bi=Math.floor((now+.22-loopStart)/L.bar),boundary=loopStart+bi*L.bar;
-      if(bi>lastRateBar&&boundary>=now&&boundary<nextAt-.04){lastRateBar=bi;pendingRates.forEach(function(id){var t=byId(id);if(t&&live[id])changeVoice(t,boundary,playbackConfig(t).mode==="grid");pendingRates.delete(id);});}
+      if(bi>lastRateBar&&boundary>=now&&boundary<nextAt-.04){lastRateBar=bi;pendingRates.forEach(function(id){var t=byId(id);if(t&&live[id])changeVoice(t,boundary,playbackConfig(t).mode==="grid");pendingRates.delete(id);});
+        var regular=qi>lastQ&&Math.abs(loopStart+qi*L.q-boundary)<.001;
+        var readyLate=tracksOf(cur.id).concat(tracksOf("free")).some(t=>!wasIn[t.id]&&eligibleTrack(t)&&!live[t.id]&&bufs[t.id]);
+        if(!regular&&(appliedMove!==move()||readyLate))quantPoint(boundary,true);
+      }
       if (qi > lastQ && loopStart + qi * L.q < nextAt - 0.2) { lastQ = qi; quantPoint(loopStart + qi * L.q); }
     }
   }
@@ -667,6 +681,7 @@
     var h = [];
     if (queuedGroup) { h.push('<span class="up q">' + esc(queuedGroup.name) + ' <span class="t">' + fmt(untilNext(null)) + "</span></span>"); }
     Object.keys(queued).forEach(function (id) { var t = byId(id); if (t) { h.push('<span class="up q">' + esc(t.name) + ' <span class="t">' + fmt(untilNext(t)) + "</span></span>"); } });
+    if(appliedMove!==move()&&cur&&activeClock&&loopLen){var bar=qLenOf(cur).bar,next=loopStart+(Math.floor((now-loopStart)/bar)+1)*bar;h.push('<span class="up q">'+esc(progressLabel())+' '+move()+' · next bar <span class="t">'+fmt(Math.max(0,Math.min(next,nextAt)-now))+'</span></span>');}
     h.push('<span class="up">Loop line <span class="t">' + fmt(Math.max(0, nextAt - now)) + "</span></span>");
     if (state.auto) { h.push('<span class="up">Move ' + (state.move + 1) + ' <span class="t">' + fmt(Math.max(0, (state.autoAt - Date.now()) / 1000)) + "</span></span>"); }
     var s = h.join(""); if ($("upcoming")._s !== s) { $("upcoming").innerHTML = s; $("upcoming")._s = s; }
@@ -855,6 +870,7 @@
     document.querySelectorAll(".lane").forEach(function (el) {
       var on = !!live[el.dataset.t], was = el.classList.contains("playing");
       el.classList.toggle("playing", on);
+      var t=byId(el.dataset.t);if(t){var allowed=progressionAllows(t,move());el.classList.toggle("move-blocked",!allowed);el.dataset.moveStatus=allowed?"Eligible at "+progressLabel()+" "+move():"Waiting for "+progressLabel()+" "+t.minMove+(t.maxMove<999?"–"+t.maxMove:"+" );}
       if (was !== on) { var t = byId(el.dataset.t); if (t) { drawWave(t); } }
       var q = el.querySelector(".qbtn"); if (q) { var qq = !!queued[el.dataset.t]; q.classList.toggle("on", qq); q.textContent = "Q";q.title=qq?"Cancel queued entry":"Queue track"; }
     });

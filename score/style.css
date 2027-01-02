@@ -314,3 +314,7 @@ input[type=checkbox]{accent-color:var(--accent)}
 .env-controls{flex-wrap:wrap}.env-controls .env-width{width:49px}.env-controls button{white-space:nowrap}
 @media(max-width:1000px){.toolbar-left .now{max-width:95px}.timing-strip{max-width:152px}.toolbar-right{gap:5px}.transport-center{gap:2px}}
 @media(max-width:650px){.body{--mixerH:190px;--deviceH:135px}.toolbar-left .tempo-control{display:flex}.toolbar-left .now{display:none}.timing-strip{max-width:110px}.transport-center #scoreRec,.transport-center #scoreExport{width:24px}.transport-center #play,.transport-center #scoreStop,.transport-center #scoreLoop{width:28px}}
+
+/* Progression eligibility is separate from the actual playback highlight. */
+.lane.move-blocked:not(.playing) .track-wave{opacity:.45}
+.lane.move-blocked:not(.playing) .tn strong{opacity:.65}
