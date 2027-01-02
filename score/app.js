@@ -429,6 +429,16 @@
 
   /* The loop line: pick the group, then roll every track. */
   function entryChance(t,phase) { return t.chance * E.value(E.data(t,project),"entry",phase)/100; }
+  var ENTRY_INTERVALS=[["immediate","Immediate"],["1","1 bar"],["2","2 bars"],["4","4 bars"],["8","8 bars"],["16","16 bars"],["32","32 bars"],["group","Group grid"],["loop","Full loop"],["sections","Auto sections"],["markers","Custom markers"]];
+  var CHANCE_INTERVALS=[["loop","Full loop"],["1","1 bar"],["2","2 bars"],["4","4 bars"],["8","8 bars"],["16","16 bars"],["32","32 bars"]];
+  function entryInterval(t){return ENTRY_INTERVALS.some(x=>x[0]===String(t.entryInterval))?String(t.entryInterval):"1";}
+  function probabilityInterval(t){return CHANCE_INTERVALS.some(x=>x[0]===String(t.probabilityInterval))?String(t.probabilityInterval):"loop";}
+  function entrySafe(t,bar){var v=entryInterval(t);if(v==="immediate")return true;if(bar<0)return false;if(v==="loop")return bar===0;if(v==="markers")return (t.entryMarkers||[]).includes(bar+1);var n=v==="sections"?+t.sectionBars||Infinity:v==="group"?activeClock?.quant||+cur?.quant||1:+v;return Number.isFinite(n)?bar%n===0:bar===0;}
+  function chanceDue(t,bar){var interval=probabilityInterval(t);return bar>=0&&(interval==="loop"?bar===0:bar%+interval===0);}
+  var pendingHits={},lastChanceBar={};
+  function intervalOptions(options,value){return options.map(x=>'<option value="'+x[0]+'" '+(x[0]===value?"selected":"")+'>'+x[1]+'</option>').join("");}
+  function clearEntry(t){delete pendingHits[t.id];delete lastChanceBar[t.id];}
+  function entryOffset(t,at){var off=t.group==="free"?0:Math.max(0,at-loopStart),b=bufs[t.id];if(b&&!t.loop&&off*playbackSettings(t,move(),activeClock).rate>=b.duration)off=0;return off;}
   var advancedLoop=null;
   function planLoop(at,early) {
     if(!early&&cur&&cfg.progression.mode==="cycle"&&advancedLoop!==loopStart){advancedLoop=loopStart;setMove(state.move+1);}
@@ -448,11 +458,14 @@
       var old = cur; if (old) { setTimeout(function () { tracksOf(old.id).forEach(function (t) { if (!live[t.id] && cur !== old) { delete bufs[t.id]; } }); }, Math.max(0, at - ctx.currentTime + 2) * 1000); }
     }
     refreshMaster(true,at);ensureReturns(true,at); cur = g; var baseLen = groupLen(g) || 30; activeClock = clockFor(g,baseLen,tempoDelta());
-    loopLen = baseLen / activeClock.factor; loopStart = at; nextAt = at + loopLen; lastQ = 0;lastRateBar=-1;appliedMove=move();pendingRates.clear();
+    loopLen = baseLen / activeClock.factor; loopStart = at; nextAt = at + loopLen; lastQ = 0;lastRateBar=-1;appliedMove=move();pendingRates.clear();var priorHits=switched?{}:pendingHits;pendingHits={};lastChanceBar={};
     var on = [], off = [];
     tracksOf(g.id).forEach(function (t) {
-      var roll = chanceRoll(), forced = !!queued[t.id], hit = forced || (eligibleTrack(t) && roll < entryChance(t,0));
-      wasIn[t.id] = eligibleTrack(t); delete queued[t.id];
+      var roll = chanceRoll(), forced = !!queued[t.id], ok=eligibleTrack(t), safe=entrySafe(t,0), accepted=forced||(ok&&(priorHits[t.id]||roll<entryChance(t,0))),hit=safe&&accepted;
+      if(ok||forced)lastChanceBar[t.id]=0;
+      if(!safe&&accepted&&!forced)pendingHits[t.id]=true;
+      wasIn[t.id]=ok;if(safe)delete queued[t.id];
+      if(!safe&&live[t.id]&&ok&&t.loop){bus(t,true,at);return;}
       var previous=live[t.id],sample=bufs[t.id],keep=false;
       if(previous&&hit&&sample&&t.loop&&previous.loop&&!switched){
         var timing=playbackSettings(t,move(),activeClock),phase=sourcePosition(previous,sample,at),mod=modulationConfig(t),ed=E.data(t,project);
@@ -464,8 +477,8 @@
       else if (eligibleTrack(t)) { off.push(esc(t.name) + " (" + rollLabel(roll) + "&ge;" + Math.round(entryChance(t,0)*100)/100 + ")"); }
     });
     tracksOf("free").forEach(function (t) {
-      var roll = chanceRoll(), fq = !!queued[t.id]; delete queued[t.id]; wasIn[t.id]=eligibleTrack(t);
-      if ((fq || (eligibleTrack(t) && roll < entryChance(t,0))) && !live[t.id] && bufs[t.id]) { startTrack(t, at, 0, 0); rollFx(t, at); on.push("&#9733; " + esc(t.name) + (fq ? " (queued)" : "")); }
+      var roll=chanceRoll(),fq=!!queued[t.id],ok=eligibleTrack(t),safe=entrySafe(t,0),accepted=fq||(ok&&(priorHits[t.id]||roll<entryChance(t,0)));wasIn[t.id]=ok;if(ok||fq)lastChanceBar[t.id]=0;if(safe)delete queued[t.id];else if(accepted&&!fq)pendingHits[t.id]=true;
+      if (safe&&accepted && !live[t.id] && bufs[t.id]) { startTrack(t, at, 0, 0); rollFx(t, at); on.push("&#9733; " + esc(t.name) + (fq ? " (queued)" : "")); }
     });
     syncTransforms(at);
     logLine((switched ? "Switched to " : "Loop: ") + "<b>" + esc(g.name) + "</b>, move " + move() + ", intensity " + intensity() +
@@ -476,35 +489,31 @@
      roll and come in on the beat; tracks no longer allowed fade out. */
   // Move changes are evaluated on the next musical bar, independently of the
   // longer group entry grid. A chance is rolled once when a layer becomes eligible.
-  function quantPoint(at,progressOnly) {
-    var g = cur; if (!g) { return; }
-    if(!progressOnly&&g.sectionGrid&&queuedGroup&&queuedGroup!==g&&cfg.repeatScore!==false){var need=tracksOf(queuedGroup.id).filter(t=>sourceOf(t)!=="Missing");if(need.length&&need.every(t=>bufs[t.id])){planLoop(at,true);return;}}
-    var candidates=tracksOf(g.id).concat(tracksOf("free"));
-    if(!progressOnly)candidates.forEach(function (t) {
-      if (!queued[t.id] || !bufs[t.id]) { return; }
-      delete queued[t.id];
-      if (live[t.id]) { return; }
-      var off = t.group === "free" ? 0 : Math.max(0,at - loopStart);
-      startTrack(t, at, off, 0.05); if(live[t.id]){rollFx(t, at);wasIn[t.id] = true;logLine("<b>" + esc(t.name) + "</b> comes in (queued).");}
-    });
-    candidates.forEach(function (t) {
-      var ok = eligibleTrack(t), newlyAllowed=!wasIn[t.id];
-      if (ok && (newlyAllowed || (!progressOnly&&E.active(E.data(t,project),"entry"))) && !live[t.id]) {
-        if(!bufs[t.id]){if(sourceOf(t)!=="Missing")load(t);return;}
-        var roll = chanceRoll();
-        if (roll < entryChance(t, Math.max(0, Math.min(1,(at-loopStart)/loopLen)))) {
-          var off=t.group==="free"?0:Math.max(0,at-loopStart);
-          // An aligned one-shot may have finished before this trigger; launch it
-          // from its own beginning at the bar instead of silently discarding it.
-          if(newlyAllowed&&!t.loop&&off*playbackSettings(t,move(),activeClock).rate>=bufs[t.id].duration)off=0;
-          startTrack(t,at,off,.08);
-          if(live[t.id]){rollFx(t,at);logLine("<b>"+esc(t.name)+"</b> comes in on the beat ("+esc(progressLabel())+" "+move()+").");}
-        }
+  function quantPoint(at,progressOnly,immediateOnly) {
+    var g=cur;if(!g)return;
+    if(!progressOnly&&!immediateOnly&&g.sectionGrid&&queuedGroup&&queuedGroup!==g&&cfg.repeatScore!==false){var need=tracksOf(queuedGroup.id).filter(t=>sourceOf(t)!=="Missing");if(need.length&&need.every(t=>bufs[t.id])){planLoop(at,true);return;}}
+    var bar=immediateOnly?-1:Math.max(0,Math.round((at-loopStart)/qLenOf(g).bar)),dirty=false;
+    tracksOf(g.id).concat(tracksOf("free")).forEach(t=>{
+      if(immediateOnly&&entryInterval(t)!=="immediate")return;
+      var ok=eligibleTrack(t),safe=entrySafe(t,bar),forced=!!queued[t.id],newly=!wasIn[t.id],phase=Math.max(0,Math.min(1,(at-loopStart)/loopLen));
+      if(!ok&&!forced){if(live[t.id]){stopTrack(t.id,at,.45);logLine("<b>"+esc(t.name)+"</b> fades out.");dirty=true;}wasIn[t.id]=false;clearEntry(t);return;}
+      if(!bufs[t.id]){if(sourceOf(t)!=="Missing")load(t);return;}
+      if(live[t.id]){wasIn[t.id]=ok;delete pendingHits[t.id];if(forced&&safe){delete queued[t.id];dirty=true;}return;}
+      // New eligibility gets one trial at the first safe entry. Repeated
+      // probability trials use their own grid, and a successful trial waits
+      // for the next permitted entry point.
+      var due=!immediateOnly&&chanceDue(t,bar)&&lastChanceBar[t.id]!==bar;
+      if(!forced&&!pendingHits[t.id]&&((newly&&safe)||due)){
+        lastChanceBar[t.id]=bar;wasIn[t.id]=ok;if(chanceRoll()<entryChance(t,phase))pendingHits[t.id]=true;
       }
-      if (!ok && live[t.id]) { stopTrack(t.id, at, 0.45); logLine("<b>" + esc(t.name) + "</b> fades out."); }
-      wasIn[t.id] = ok;
+      if(safe&&(forced||pendingHits[t.id])){
+        delete queued[t.id];delete pendingHits[t.id];wasIn[t.id]=ok;
+        startTrack(t,at,entryOffset(t,at),.08);
+        if(live[t.id]){rollFx(t,at);logLine("<b>"+esc(t.name)+"</b> enters ("+esc(progressLabel())+" "+move()+").");dirty=true;}
+      }
     });
-    syncTransforms(at);appliedMove=move(); paintAll();
+    if(!immediateOnly){syncTransforms(at);if(appliedMove!==move())dirty=true;appliedMove=move();}
+    if(dirty)paintAll();
   }
   function qLenOf(g) { var barLen = loopLen / Math.max(1, activeClock?.bars||+g.bars||1); return { bar: barLen, q: barLen * Math.max(1, activeClock?.quant||+g.quant||1) }; }
   function sched() {
@@ -514,12 +523,12 @@
     scheduleClick(now);if (now >= nextAt - 6) { cfg.groups.filter(eligibleGroup).forEach(function (g) { tracksOf(g.id).forEach(function (t) { if (!bufs[t.id] && sourceOf(t) !== "Missing") { load(t); } }); }); }
     if(cur&&cfg.repeatScore===false){if(now>=nextAt){stop();return;}}else if (now >= nextAt - (loopLen > 0 ? Math.min(.35, Math.max(0.10, loopLen * 0.15)) : 0.1)) { planLoop(Math.max(nextAt, now + 0.1)); }
     if (cur && loopLen) {
+      if(now>=loopStart)quantPoint(now+.035,true,true);
       var L = qLenOf(cur), qi = Math.floor((now + 0.3 - loopStart) / L.q);
       var bi=Math.floor((now+.22-loopStart)/L.bar),boundary=loopStart+bi*L.bar;
       if(bi>lastRateBar&&boundary>=now&&boundary<nextAt-.04){lastRateBar=bi;pendingRates.forEach(function(id){var t=byId(id);if(t&&live[id])changeVoice(t,boundary,playbackConfig(t).mode==="grid");pendingRates.delete(id);});
         var regular=qi>lastQ&&Math.abs(loopStart+qi*L.q-boundary)<.001;
-        var readyLate=tracksOf(cur.id).concat(tracksOf("free")).some(t=>!wasIn[t.id]&&eligibleTrack(t)&&!live[t.id]&&bufs[t.id]);
-        if(!regular&&(appliedMove!==move()||readyLate))quantPoint(boundary,true);
+        if(!regular)quantPoint(boundary,true);
       }
       if (qi > lastQ && loopStart + qi * L.q < nextAt - 0.2) { lastQ = qi; quantPoint(loopStart + qi * L.q); }
     }
@@ -569,7 +578,7 @@
   function stop() {
     ++playGeneration; playing = false;stopClicks();pendingRates.clear(); if(paused&&ctx){paused=false;ctx.resume();}stopPreview();
     if (ctx) { Object.keys(live).forEach(function (id) { stopTrack(id, ctx.currentTime, 0.4); }); }
-    cur = null; activeClock = null; queued = {}; queuedGroup = null; setPlayUI(false); setStatus("Stopped"); paintAll();
+    cur = null; activeClock = null; queued = {}; pendingHits={};lastChanceBar={}; queuedGroup = null; setPlayUI(false); setStatus("Stopped"); paintAll();
   }
   function queueTrack(t) {
     if (queued[t.id]) { delete queued[t.id]; logLine("Unqueued <b>" + esc(t.name) + "</b>."); paintAll(); return; }
@@ -587,10 +596,14 @@
   function untilNext(t) {
     if (!playing || !cur || !ctx) { return null; }
     var now = ctx.currentTime;
-    if ((!t&&cur.sectionGrid&&queuedGroup) || (t && (t.group === cur.id || t.group === "free"))) {
-      var L = qLenOf(cur), nq = loopStart + (Math.floor((now - loopStart) / L.q) + 1) * L.q;
-      return Math.max(0, Math.min(nq, nextAt) - now);
+    if(t&&(t.group===cur.id||t.group==="free")){
+      if(entryInterval(t)==="immediate")return 0;
+      var L=qLenOf(cur),bars=Math.max(1,activeClock?.bars||+cur.bars||1),start=Math.max(0,Math.floor((now-loopStart)/L.bar)+1);
+      for(var n=start;n<bars;n++)if(entrySafe(t,n))return Math.max(0,loopStart+n*L.bar-now);
+      for(var n=0;n<bars;n++)if(entrySafe(t,n))return Math.max(0,nextAt+n*L.bar-now);
+      return null;
     }
+    if(!t&&cur.sectionGrid&&queuedGroup){var L=qLenOf(cur),nq=loopStart+(Math.floor((now-loopStart)/L.q)+1)*L.q;return Math.max(0,Math.min(nq,nextAt)-now);}
     return Math.max(0, nextAt - now);
   }
 
@@ -680,8 +693,8 @@
   function paintUpcoming(now) {
     var h = [];
     if (queuedGroup) { h.push('<span class="up q">' + esc(queuedGroup.name) + ' <span class="t">' + fmt(untilNext(null)) + "</span></span>"); }
-    Object.keys(queued).forEach(function (id) { var t = byId(id); if (t) { h.push('<span class="up q">' + esc(t.name) + ' <span class="t">' + fmt(untilNext(t)) + "</span></span>"); } });
-    if(appliedMove!==move()&&cur&&activeClock&&loopLen){var bar=qLenOf(cur).bar,next=loopStart+(Math.floor((now-loopStart)/bar)+1)*bar;h.push('<span class="up q">'+esc(progressLabel())+' '+move()+' · next bar <span class="t">'+fmt(Math.max(0,Math.min(next,nextAt)-now))+'</span></span>');}
+    Object.keys({...pendingHits,...queued}).forEach(function (id) { var t = byId(id); if (t) { h.push('<span class="up q">' + esc(t.name) + ' <span class="t">' + fmt(untilNext(t)) + "</span></span>"); } });
+    if(appliedMove!==move()&&cur&&activeClock&&loopLen){var bar=qLenOf(cur).bar,next=loopStart+(Math.floor((now-loopStart)/bar)+1)*bar;h.push('<span class="up q">'+esc(progressLabel())+' '+move()+' · rules update <span class="t">'+fmt(Math.max(0,Math.min(next,nextAt)-now))+'</span></span>');}
     h.push('<span class="up">Loop line <span class="t">' + fmt(Math.max(0, nextAt - now)) + "</span></span>");
     if (state.auto) { h.push('<span class="up">Move ' + (state.move + 1) + ' <span class="t">' + fmt(Math.max(0, (state.autoAt - Date.now()) / 1000)) + "</span></span>"); }
     var s = h.join(""); if ($("upcoming")._s !== s) { $("upcoming").innerHTML = s; $("upcoming")._s = s; }
@@ -830,7 +843,7 @@
       el.onclick = function (e) { if (e.target.closest("button,input,select,textarea,.lane-env,[contenteditable]")) { return; } selectTrack(byId(el.dataset.t)); };
       var t=byId(el.dataset.t), panel=el.querySelector('.lane-env'), toggle=el.querySelector('.env-toggle');
       var pan=document.createElement("input");pan.type="range";pan.min=-100;pan.max=100;pan.value=Math.round((t.pan||0)*100);pan.dataset.pan=t.id;pan.className="lane-pan";pan.title="Pan · double-click to center";pan.setAttribute("aria-label","Lane pan "+t.name);el.querySelector(".lane-mix").append(pan);
-      el.querySelector(".metric").title="Click to edit chance each loop";el.querySelector(".metric").onclick=function(e){e.stopPropagation();scoreDetail="mix";openTrack(t);$("tCh").focus();};
+      el.querySelector(".metric").title="Click to edit entry chance";el.querySelector(".metric").onclick=function(e){e.stopPropagation();scoreDetail="mix";openTrack(t);$("tCh").focus();};
       var speed=document.createElement("div");speed.className="lane-speed";var p=playbackConfig(t),locked=p.mode==="grid";speed.innerHTML='<button type="button" class="sync-chip '+(locked?"on":"")+'" aria-pressed="'+locked+'" title="Grid lock: match tempo and use musical speed ratios; unlocked uses free speed" aria-label="Sync lock '+esc(t.name)+'">'+(locked?"⇄":p.mode==="legacy"?"≈":"↗")+'</button><span class="rate-select">'+(locked?'<select title="Grid speed ratio" aria-label="Speed '+esc(t.name)+'">'+GRID_RATES.map(v=>'<option value="'+v+'" '+(v===snapRate(p.rate)?"selected":"")+'>'+v+'×</option>').join("")+'</select>':'<input type="number" min=".25" max="4" step=".05" aria-label="Free speed '+esc(t.name)+'" value="'+p.rate+'" title="Independent playback speed">')+'</span>';el.querySelector(".info").append(speed);speed.onclick=e=>e.stopPropagation();speed.onpointerdown=e=>e.stopPropagation();speed.querySelector("button").onclick=function(){setLaneRate(t,locked?"free":"grid",p.rate);renderMain();if(sel.kind==="track"&&sel.id===t.id)openTrack(t);};speed.querySelector("select,input").onchange=function(){setLaneRate(t,locked?"grid":"free",+this.value);renderMain();if(sel.kind==="track"&&sel.id===t.id)openTrack(t);};
       el.querySelector(".track-wave").append(panel);
       if(toggle&&panel){var mount=function(){E.mount(panel,t,project,changed,{entry:true,peaks:function(){return peaks[t.id]}})};toggle.onclick=function(e){e.stopPropagation();panel.hidden=!panel.hidden;if(panel.hidden)expandedEnv.delete(t.id);else{expandedEnv.add(t.id);mount()}};if(!panel.hidden)mount();}
@@ -903,6 +916,7 @@
     else if(key==="l"){e.preventDefault();$("scoreLoop").click();}
     else if(key==="a"&&t){e.preventDefault();var b=Array.from(document.querySelectorAll("[data-env]")).find(x=>x.dataset.env===t.id);if(b)b.click();}
     else if(key==="x"){e.preventDefault();stop();}
+    else if(key==="0"&&progressEnabled()){e.preventDefault();setMove(0);state.autoAt=Date.now()+state.autoSec*1000;paintAll();}
   });
   function num(id, v, step, min, max) { return '<input type="number" id="' + id + '" value="' + esc(v) + '"' + (step ? ' step="' + step + '"' : "") + (min != null ? ' min="' + min + '"' : "") + (max != null ? ' max="' + max + '"' : "") + ">"; }
   function slider(id, v, min, max, unit, step) { return '<div class="slider"><input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + (step || 1) + '" value="' + v + '"><output id="' + id + 'Out">' + v + (unit || "") + "</output></div>"; }
@@ -1013,10 +1027,13 @@
        '<p class="note">Grid lock follows source BPM when known, with ¼×, ½×, 1×, 2× or 4× speed at the next bar. Free speed is independent. Warp separates speed and pitch. Turn Warp off for tape-style resampling; preview uses manual speed.</p>' +
       "<h4>Mix</h4>" +
       '<div class="fld"><span>Volume</span>' + slider("tVol", Math.round(t.vol * 100), 0, 150, "") + "</div>" +
-      '<div class="fld"><span>Chance each loop</span>' + num("tCh", t.chance, 0.1, 0, 100) + '<span class="visually-hidden" id="tChOut">' + t.chance + '%</span>' + "</div>" +
+      '<div class="fld"><span>Entry chance</span>' + num("tCh", t.chance, 0.1, 0, 100) + '<span class="visually-hidden" id="tChOut">' + t.chance + '%</span>' + "</div>" +
       "<h4>When it can play</h4>" +
       '<div class="fld"><span>' + esc(progressLabel()) + ' range</span><div class="pair">' + num("tMin", t.minMove, 1, 0) + " to " + num("tMax", t.maxMove, 1, 0) + "</div></div>" +
       '<div class="fld"><span>Intensity</span><div class="pair">' + num("tIMin", t.minInt, 1, 0, 100) + " to " + num("tIMax", t.maxInt, 1, 0, 100) + "</div></div>" +
+      '<div class="fld"><span>Safe entry</span><select id="tEntryInterval" title="Only launch at these group bar boundaries">'+intervalOptions(ENTRY_INTERVALS,entryInterval(t))+'</select></div>'+
+      '<div class="fld" id="tEntryMarkersRow"'+(entryInterval(t)==="markers"?"":" hidden")+'><span>Safe bars</span><input id="tEntryMarkers" type="text" placeholder="1, 5, 9" title="1-based safe bar numbers within the group cycle" value="'+esc((t.entryMarkers||[]).join(", "))+'"></div>'+
+      '<div class="fld"><span>Chance interval</span><select id="tProbabilityInterval" title="How often an eligible inactive track rolls its chance">'+intervalOptions(CHANCE_INTERVALS,probabilityInterval(t))+'</select></div>'+
       '<div class="fld"><span>Tags</span><div class="tagedit" id="tTags"></div></div>' +
       '<h4>Sample automation</h4><div id="trackEnvelope"></div>' + "<h4>Modulation</h4>" +
       '<div class="fx"><div class="h"><span>Pitch LFO</span><label class="switch"><input type="checkbox" id="modPitchOn" aria-label="Enable pitch LFO"'+(mod.pitchOn?" checked":"")+'><span></span></label></div>'+
@@ -1082,6 +1099,10 @@
     $("tVol").onchange = relane;
     $("tCh").oninput = function () { if (this.value === "" || !Number.isFinite(+this.value) || +this.value < 0 || +this.value > 100) { return; } t.chance = +this.value; $("tChOut").textContent = this.value + "%"; changed(); };
     $("tCh").onchange = function () { this.value = t.chance; relane(); };
+    $("tEntryInterval").onchange=function(){t.entryInterval=this.value;$("tEntryMarkersRow").hidden=this.value!=="markers";clearEntry(t);wasIn[t.id]=false;changed();relane();};
+    $("tProbabilityInterval").onchange=function(){t.probabilityInterval=this.value;delete lastChanceBar[t.id];changed();relane();};
+    $("tEntryMarkers").onchange=function(){t.entryMarkers=Array.from(new Set(this.value.split(/[ ,;]+/).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=999))).sort((a,b)=>a-b);this.value=t.entryMarkers.join(", ");clearEntry(t);wasIn[t.id]=false;changed();relane();};
+
     ["tMin", "tMax", "tIMin", "tIMax"].forEach(function (id, i) { bindNum(id, t, ["minMove", "maxMove", "minInt", "maxInt"][i], null, true); $(id).addEventListener("change", relane); });
     function paintTags() {
       $("tTags").innerHTML = (t.tags || []).map(function (x, i) { return '<span class="tag" data-i="' + i + '" title="Remove">' + esc(x) + "</span>"; }).join("") + '<input id="tTagIn" placeholder="Add tag">';
