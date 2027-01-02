@@ -177,7 +177,7 @@
 
   /* ---------- Audio engine ---------- */
   var state = { move: 0, auto: false, autoSec: 20, autoAt: 0 };
-  var ctx = null, masterG = null, masterFXGraph=null, masterSignature="", masterMeter=null, analyser = null, reverb = null, delay = null, delayFb = null;
+  var ctx = null, masterG = null, masterFader=null, masterFXGraph=null, masterSignature="", masterMeter=null, analyser = null, reverb = null, delay = null, delayFb = null;
   var bufs = {}, loading = {}, peaks = {}, buses = {}, returnBuses={};
   var playing = false, cur = null, loopStart = 0, loopLen = 0, nextAt = 0, playGeneration = 0;
   var live = {}, lastQ = -1, wasIn = {}, activeClock = null;
@@ -200,15 +200,15 @@
   function ensureCtx() {
     if (ctx) { return; }
     ctx = new (window.AudioContext || window.webkitAudioContext)();
-    masterG = ctx.createGain(); masterG.gain.value = +$("master").value / 100;
+    masterG = ctx.createGain();masterFader=ctx.createGain();masterFader.gain.value=+$("master").value/100;
     
     analyser = ctx.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = 0.8;
-    refreshMaster(); analyser.connect(ctx.destination); masterMeter=createMeter(analyser);ensureReturns();
+    masterFader.connect(analyser);refreshMaster(); analyser.connect(ctx.destination); masterMeter=createMeter(analyser);ensureReturns();
     reverb = ctx.createConvolver(); reverb.buffer = makeIR(3.2); reverb.connect(masterG);
     delay = ctx.createDelay(2); delay.delayTime.value = 0.36; delayFb = ctx.createGain(); delayFb.gain.value = 0.42;
     delay.connect(delayFb); delayFb.connect(delay); delay.connect(masterG);
   }
-  var masterRolls={}; function refreshMaster(reroll){if(!ctx||!masterG||!analyser)return;if(reroll===true)masterRolls={};var list=D.resolve(cfg.masterBus.devices||[],masterRolls),sig=JSON.stringify(list);if(sig===masterSignature&&masterFXGraph)return;if(masterFXGraph)masterFXGraph.dispose();masterFXGraph=D.attach(ctx,masterG,analyser,list);masterSignature=sig;}
+  var masterRolls={}; function refreshMaster(reroll){if(!ctx||!masterG||!analyser)return;if(reroll===true)masterRolls={};var list=D.resolve(cfg.masterBus.devices||[],masterRolls),sig=JSON.stringify(list);if(sig===masterSignature&&masterFXGraph)return;if(masterFXGraph)masterFXGraph.dispose();masterFXGraph=D.attach(ctx,masterG,masterFader,list);masterSignature=sig;}
   function createMeter(node){var split=ctx.createChannelSplitter(2), arr=[];node.connect(split);for(var i=0;i<2;i++){var a=ctx.createAnalyser();a.fftSize=4096;split.connect(a,i);arr.push({node:a,buf:new Float32Array(a.fftSize)});}return {channels:arr,hold:[0,0],clip:false};}
   function gainDb(v){return v>0.000001?((20*Math.log10(v)).toFixed(1)+" dB"):"−∞ dB";}
   function getPeaks(m){if(!m)return [0,0];return m.channels.map(function(x,i){x.node.getFloatTimeDomainData(x.buf);var p=0;for(var j=0;j<x.buf.length;j++)p=Math.max(p,Math.abs(x.buf[j]));if(p>=1)m.clip=true;m.hold[i]=Math.max(p,m.hold[i]*.86);return m.hold[i];});}
@@ -595,7 +595,7 @@
   }
   $("intensity").oninput = function () { paintGauge(); paintAll(); };
   paintGauge();
-  $("master").oninput=function(){$("masterOut").textContent=gainDb(this.value/100);cfg.masterLevel=+this.value;if($("masterLaneGain"))$("masterLaneGain").value=this.value;if(masterG)masterG.gain.setTargetAtTime(this.value/100,ctx.currentTime,.05);changed();};
+  $("master").oninput=function(){$("masterOut").textContent=gainDb(this.value/100);cfg.masterLevel=+this.value;if($("masterLaneGain"))$("masterLaneGain").value=this.value;if(masterFader)masterFader.gain.setTargetAtTime(this.value/100,ctx.currentTime,.05);changed();};
   $("masterClip").onclick=function(){if(masterMeter)masterMeter.clip=false;paintAudioMeters();};
   $("scoreStop").onclick=stop;
   $("masterFxTop").onclick=$("masterFx").onclick=openMaster;
@@ -1197,7 +1197,7 @@
   /* ---------- Project files + presets ---------- */
   function paintProject() {
     $("projName").value = project.name;
-    $("tempoDelta").value = cfg.masterBpm||""; paintLoop();paintProgress();$("master").value=cfg.masterLevel??80;$("masterOut").textContent=gainDb(+$("master").value/100);if(masterG){masterG.gain.value=+$("master").value/100;refreshMaster();ensureReturns();}
+    $("tempoDelta").value = cfg.masterBpm||""; paintLoop();paintProgress();$("master").value=cfg.masterLevel??80;$("masterOut").textContent=gainDb(+$("master").value/100);if(masterFader){masterFader.gain.value=+$("master").value/100;refreshMaster();ensureReturns();}
     $("preset").innerHTML = project.presets.map(function (p, i) { return '<option value="' + i + '"' + (i === project.active ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") +
       '<option value="new">Save as new preset</option><option value="rename">Rename preset</option>' + (project.presets.length > 1 ? '<option value="delete">Delete this preset</option>' : "");
   }
