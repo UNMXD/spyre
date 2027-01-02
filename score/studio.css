@@ -188,9 +188,10 @@
 .lane .lane-env{grid-column:3/4;padding:0 0 6px;width:100%}.lane .lane-env .env-editor canvas{height:94px}.lane .lane-env .env-hint{display:none}.lane .lane-env .env-controls{font-size:10px}
 .track-wave:has(.lane-env:not([hidden]))>.scope{display:none}.track-wave:has(.lane-env:not([hidden]))>.section-lines{display:none}.track-wave .lane-env{padding:0}.track-wave .env-editor{padding:4px;border:0;background:#202229}.track-wave .env-editor canvas{height:100px}.track-wave .env-axis{font-size:9px}.lane .lane-mix .lane-pan{grid-column:1/-1;width:100%;height:9px;accent-color:#a6bbc8}.lane .metric{cursor:pointer}.master-lane.selected{outline:1px solid #ffb18c;outline-offset:-1px}
 /* Flat, compact instrument controls. */
-.dial,.st-mix .dial{width:24px!important;height:24px!important;min-height:24px!important;background:#292c32!important;border:1px solid #89909a!important;box-shadow:none!important}
-.dial:before{inset:3px;background:#30343b;box-shadow:none}
-.dial span{inset:3px}.dial span:after{background:#ffb38d;width:1.5px;height:7px;border-radius:0}
+.dial,.st-mix .dial{width:24px!important;height:24px!important;min-height:24px!important;background:conic-gradient(from 225deg,#ff987c 0deg,#ff987c var(--fill,0deg),#525963 var(--fill,0deg),#525963 270deg,transparent 270deg)!important;border:0!important;box-shadow:none!important}
+.dial:before{inset:2px;background:#30343b;box-shadow:none}
+.dial span{inset:4px}.dial span:after{background:#ffb38d;width:1.5px;height:6px;border-radius:0}.dial.adjusting{filter:brightness(1.15)}
+.knob-readout{position:fixed;z-index:9999;transform:translateX(-50%);pointer-events:none;white-space:nowrap;min-width:30px;text-align:center;padding:3px 7px;background:#1b1d22;color:#ffc0a1;border:1px solid #ff987c;border-radius:4px;box-shadow:0 3px 10px #0006;font:11px var(--mono);font-variant-numeric:tabular-nums}.knob-readout[hidden]{display:none!important}
 .knob-wrap{min-width:32px;gap:1px}.knob-value{width:44px!important;height:17px!important;background:transparent!important;border:0!important;font-size:10px!important;color:#e1e4eb}
 .device-card .chain-empty,.chain-empty{border:0!important;border-radius:0!important;background:transparent!important;font-size:11px;color:#a5aab4;min-height:80px;min-width:100%;text-align:center}
 .device-dock .devices-scroll:has(.chain-empty){display:grid;place-items:center}
@@ -204,3 +205,30 @@
 .device-card header [data-bypass]{width:13px;height:13px;min-width:13px;min-height:13px;border-radius:50%;padding:0;margin:1px 4px;border:1px solid #8a929d;background:#5a6068;box-shadow:none}
 .device-card header [data-bypass].on{background:#ffad87;border-color:#ffad87;box-shadow:none}
 .device-card{outline:none;cursor:default}.device-card.device-selected{outline:1px solid #ffb18c;outline-offset:-1px}.device-card header[draggable]{cursor:grab}.device-card header[draggable]:active{cursor:grabbing}.device-card.drop-device-before{box-shadow:inset 2px 0 #f8c296}.device-card.drop-device-after{box-shadow:inset -2px 0 #f8c296}.device-group{display:flex;flex-direction:column;gap:3px;border:1px solid #7b7690;background:#282831;flex:none;padding:3px;border-radius:3px}.device-group>header{display:flex;gap:4px;align-items:center;cursor:grab;color:#c9bbef;font-size:10px}.device-group>header strong{flex:1;padding:0 4px}.device-group>header button{font-size:10px;background:#30323a;color:#dfdce9;border:1px solid #63646e;padding:2px 5px}.device-group-cards{display:flex;gap:3px;flex:1}
+
+/* Fixed-height devices: the dock clips when collapsed, never scrolls vertically. */
+#deviceRack.device-chain,#deviceRack{padding:0;overflow:hidden;min-height:0}
+.device-dock .dock-head{min-height:24px;padding:2px 7px;gap:8px}
+.dock-head .chain-top{margin:0;gap:3px;margin-left:auto}
+.dock-head .chain-top button{font-size:10px;padding:1px 5px}
+.dock-head .dock-shortcuts{margin-left:0}
+.device-dock .devices-scroll{align-items:stretch;gap:3px;overflow-x:auto;overflow-y:hidden;min-height:0;scrollbar-width:thin}
+.device-dock .device-card{flex:0 0 auto;display:flex;flex-direction:column;border-radius:2px}
+.device-dock .device-body{flex:1;min-height:93px}
+.device-dock .device-react{margin-top:auto;min-height:39px}
+.device-dock .device-graph{margin:3px 0 3px 4px}
+.device-dock .device-knobs{max-width:560px;padding:3px;gap:3px}
+.device-dock .device-knobs label{min-width:44px;max-width:58px}
+.device-dock .macro-bank{padding:0}
+.device-dock .macro-bank:not(:empty){padding:3px}
+.device-preset{max-width:115px;min-width:65px;background:#282c34;border:1px solid #555b65;color:#d7dbe3;font:10px var(--mono);padding:2px;margin-right:4px}
+.device-dock .device-group{border-radius:2px}
+
+/* Returns are a separate pinned bank; Master never moves with either scroller. */
+.mixer-returns{display:flex;flex:0 1 auto;min-width:0;max-width:52%;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;border-left:1px solid #898095;align-items:stretch}
+.score-mixer .master-strip{flex:none}
+.mixer-returns:empty{display:none}
+#sendBank{font:10px var(--mono);background:#252931;color:#d9dce4;border:1px solid #646974;padding:2px 5px}
+.send-controls .knob-wrap{min-width:26px}
+.send-controls .knob-value{width:26px!important}
+.automation-mode{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:11px}.automation-mode input{width:65px;background:#1c2026;color:#e4e4ea;border:1px solid #626975;padding:4px}.automation-mode input:disabled{opacity:.4}

@@ -8,8 +8,8 @@
 <link rel="manifest" href="manifest.webmanifest?v=1">
 <link rel="icon" type="image/svg+xml" href="react-mark.svg?v=5">
 <link rel="preload" href="fonts/space-grotesk-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=15">
-<link rel="stylesheet" href="studio.css?v=7">
+<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="studio.css?v=10">
 </head>
 <body>
 <div class="app">
@@ -49,8 +49,8 @@
     <main class="main" id="main"></main>
     <aside class="insp" id="insp" aria-label="Details"></aside>
     <section id="mixer" class="score-mixer" aria-label="Mixer">
-      <div class="mixer-top"><strong>MIXER</strong><span id="mixerGroup"></span><button class="btn" id="mixerAll">All tracks</button></div>
-      <div class="mixer-body"><div class="mixer-channels" id="mixerChannels"></div><div class="mix-strip master-strip"><button id="masterFx" class="mix-name">MASTER <small>FX</small></button><div class="mix-master-top"><span class="k">OUTPUT</span><button class="clip-light" id="masterClip" title="Reset clip indicator">CLIP</button></div><div class="mix-faders"><input type="range" id="master" min="0" max="150" value="80" aria-label="Master volume"><div class="level-meter stereo" id="masterMeter"><i></i><i></i></div><div class="meter-scale"><span>+6</span><span>0</span><span>−12</span><span>−36</span><span>−60</span></div></div><div class="mix-read"><output id="masterOut">−1.9 dB</output><output id="masterPeak">−∞</output></div><div id="masterQuick"></div><canvas id="spectrum" class="visually-hidden"></canvas></div></div>
+      <div class="mixer-top"><strong>MIXER</strong><span id="mixerGroup"></span><select id="sendBank" aria-label="Visible sends" title="Choose send bank"></select><button class="btn" id="addReturn" title="Create a return channel">+ Return</button><button class="btn" id="mixerAll">All tracks</button></div>
+      <div class="mixer-body"><div class="mixer-channels" id="mixerChannels"></div><div class="mixer-returns" id="mixerReturns" aria-label="Pinned return channels"></div><div class="mix-strip master-strip"><button id="masterFx" class="mix-name">MASTER <small>FX</small></button><div class="mix-master-top"><span class="k">OUTPUT</span><button class="clip-light" id="masterClip" title="Reset clip indicator">CLIP</button></div><div class="mix-faders"><input type="range" id="master" min="0" max="150" value="80" aria-label="Master volume"><div class="level-meter stereo" id="masterMeter"><i></i><i></i></div><div class="meter-scale"><span>+6</span><span>0</span><span>−12</span><span>−36</span><span>−60</span></div></div><div class="mix-read"><output id="masterOut">−1.9 dB</output><output id="masterPeak">−∞</output></div><div id="masterQuick"></div><canvas id="spectrum" class="visually-hidden"></canvas></div></div>
     </section>
     <section id="deviceDock" class="device-dock" aria-label="Effects rack"><div class="dock-head"><strong>EFFECTS</strong><span id="deviceTitle">Select a channel</span><span class="dock-shortcuts" title="Space: play/pause · X: stop · S: solo · M: mute · Q: queue · A: automation · L: loop · Ctrl/Cmd+S: save">⌨ Shortcuts</span></div><div id="deviceRack"></div></section>
     <div class="pane-grip left-grip" data-resize="left" title="Drag to resize browser"></div><div class="pane-grip right-grip" data-resize="right" title="Drag to resize inspector"></div><div class="pane-grip mixer-grip" data-resize="mixer" title="Drag to resize mixer"></div><div class="pane-grip device-grip" data-resize="devices" title="Drag to resize effects rack"></div>
@@ -70,8 +70,8 @@
 <input type="file" id="addFiles" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aif,.aiff,.flac" multiple hidden>
 
 <script src="envelopes.js?v=3"></script>
-<script src="devices.js?v=6"></script>
+<script src="devices.js?v=9"></script>
 <script src="performance-recorder.js?v=1"></script>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
