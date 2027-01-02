@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>REACT</title>
 <meta name="theme-color" content="#201d21">
-<link rel="icon" type="image/svg+xml" href="react-mark.svg?v=4">
+<link rel="icon" type="image/svg+xml" href="react-mark.svg?v=5">
 <link rel="preload" href="fonts/space-grotesk-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=14">
-<link rel="stylesheet" href="studio.css?v=5">
+<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="studio.css?v=6">
 </head>
 <body>
 <div class="app">
 
   <header class="topbar">
-    <div class="mark"><img class="react-logo" src="react-logo.svg?v=4" alt="REACT"></div>
+    <div class="mark"><img class="react-logo" src="react-logo.svg?v=5" alt="REACT"></div>
     <span class="header-divider"></span>
     <div class="proj"><input id="projName" aria-label="Project name" spellcheck="false"></div>
     <label class="chip preset-chip" title="Presets in this project"><span class="mono">PRESET</span><select id="preset" aria-label="Preset"></select></label>
@@ -28,13 +28,13 @@
   <section class="console score-toolbar" aria-label="Transport">
     <div class="toolbar-left">
       <div class="now" id="now"><div class="gname" id="nowGroup">Ready</div><div class="gmeta" id="nowMeta">— BPM</div><div class="status" id="status">Ready</div><div class="loopline" id="loopLine"><i id="loopFill"></i></div><svg class="visually-hidden" viewBox="0 0 84 84"><circle id="ringProg" cx="42" cy="42" r="40"/></svg></div>
-      <label class="tempo-control"><span class="k">MASTER BPM</span><input type="number" id="tempoDelta" min="20" max="400" step=".1" placeholder="Auto" aria-label="Master tempo BPM" title="Absolute master BPM; clear to use group tempo"></label>
+      <div class="timing-strip"><button id="tapTempo" title="Tap tempo">Tap</button><label class="tempo-control"><span class="k">MASTER BPM</span><input type="number" id="tempoDelta" min="20" max="400" step=".1" placeholder="Auto" aria-label="Master tempo BPM" title="Absolute master BPM; clear to use group tempo"></label><select id="topSignature" title="Time signature" aria-label="Time signature"><option>4/4</option><option>3/4</option><option>2/4</option><option>5/4</option><option>6/8</option><option>7/8</option><option>12/8</option></select><button id="metroToggle" title="Metronome" aria-label="Metronome" aria-pressed="false">●·</button><select id="topQuant" title="Entry quantization" aria-label="Entry quantization"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option><option value="32">32 bars</option><option value="64">64 bars</option></select></div>
     </div>
     <div class="transport transport-center">
       <button id="play" aria-label="Play" title="Play / Pause (Space)"><svg id="playIco" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg></button>
       <button id="scoreStop" aria-label="Stop" title="Stop (X)">■</button>
       <button id="scoreLoop" class="sample-loop on" aria-label="Loop score" aria-pressed="true" title="Loop score">↻</button>
-    </div>
+    <button id="scoreRec" title="Record the master output" aria-label="Record performance" aria-pressed="false">●</button><button id="scoreExport" title="Export recorded performance" aria-label="Export recording" disabled>↓</button><output id="recTime" aria-live="off"></output></div>
     <div class="toolbar-right">
       <div class="readout"><button id="progressSettings" class="progress-name" title="Configure progression"><span id="progressLabel">Move</span> ⚙</button><div class="stepper"><button id="moveDn" aria-label="Previous stage">−</button><input class="v" id="move" type="number" min="0" max="999" step="1" value="0" aria-label="Progression value" title="Type a stage or move number"><button id="moveUp" aria-label="Next stage">+</button></div><label class="auto"><select id="autoAdv" aria-label="Progression mode"><option value="manual">Manual</option><option value="timed">Timed</option><option value="cycle">Per cycle</option><option value="off">Off</option></select><input type="number" id="autoSec" min="3" max="120" value="20" aria-label="Seconds between steps"> <span id="autoUnit">s</span></label></div>
       <div class="gauge compact-gauge"><div class="control-label"><span class="k">INTENSITY</span><span class="num" id="intNum">30</span></div><input type="range" id="intensity" min="0" max="100" value="30" aria-label="Intensity"><div class="word" id="intWord">Calm</div><svg class="visually-hidden" viewBox="0 0 170 92"><path id="gaugeVal"/><line id="needle"/></svg></div>
@@ -68,8 +68,9 @@
 <input type="file" id="folderInput" webkitdirectory multiple hidden>
 <input type="file" id="addFiles" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aif,.aiff,.flac" multiple hidden>
 
-<script src="envelopes.js?v=1"></script>
-<script src="devices.js?v=4"></script>
-<script src="app.js?v=17"></script>
+<script src="envelopes.js?v=2"></script>
+<script src="devices.js?v=5"></script>
+<script src="performance-recorder.js?v=1"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

@@ -187,3 +187,19 @@
 .score-toolbar #scoreLoop{font-size:20px}
 .lane .lane-env{grid-column:3/4;padding:0 0 6px;width:100%}.lane .lane-env .env-editor canvas{height:94px}.lane .lane-env .env-hint{display:none}.lane .lane-env .env-controls{font-size:10px}
 .track-wave:has(.lane-env:not([hidden]))>.scope{display:none}.track-wave:has(.lane-env:not([hidden]))>.section-lines{display:none}.track-wave .lane-env{padding:0}.track-wave .env-editor{padding:4px;border:0;background:#202229}.track-wave .env-editor canvas{height:100px}.track-wave .env-axis{font-size:9px}.lane .lane-mix .lane-pan{grid-column:1/-1;width:100%;height:9px;accent-color:#a6bbc8}.lane .metric{cursor:pointer}.master-lane.selected{outline:1px solid #ffb18c;outline-offset:-1px}
+/* Flat, compact instrument controls. */
+.dial,.st-mix .dial{width:24px!important;height:24px!important;min-height:24px!important;background:#292c32!important;border:1px solid #89909a!important;box-shadow:none!important}
+.dial:before{inset:3px;background:#30343b;box-shadow:none}
+.dial span{inset:3px}.dial span:after{background:#ffb38d;width:1.5px;height:7px;border-radius:0}
+.knob-wrap{min-width:32px;gap:1px}.knob-value{width:44px!important;height:17px!important;background:transparent!important;border:0!important;font-size:10px!important;color:#e1e4eb}
+.device-card .chain-empty,.chain-empty{border:0!important;border-radius:0!important;background:transparent!important;font-size:11px;color:#a5aab4;min-height:80px;min-width:100%;text-align:center}
+.device-dock .devices-scroll:has(.chain-empty){display:grid;place-items:center}
+.device-body{display:flex;gap:5px;align-items:center;min-height:93px}
+.device-graph{margin:5px 0 5px 7px;width:174px;flex:none;background:#1b1e24;border:1px solid #535965}
+.device-graph canvas{display:block;width:172px;height:78px}
+.device-graph figcaption{font:9px var(--mono);color:#a8b4bc;padding:3px 5px}
+.device-dock .device-knobs{gap:4px;max-width:460px;padding:4px}.device-dock .device-knobs label{min-width:48px;max-width:76px;text-align:center;font-size:9px;gap:2px}
+.device-react{padding:3px 6px}.device-react .variance-values input{width:45px}
+.export-dialog,.param-dialog{color:#e3e5ea;background:#292d34;border:1px solid #6c717c;border-radius:4px;padding:18px;max-width:90vw}.export-dialog::backdrop,.param-dialog::backdrop{background:#0009}.export-dialog select,.param-dialog select{background:#171b21;color:#eee;border:1px solid #686e78;padding:5px}.export-dialog>div,.param-dialog>div:last-child{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}.export-dialog button,.param-dialog button{background:#373c45;color:#eee;border:1px solid #737985;padding:5px 12px}.param-dialog canvas{width:min(500px,78vw);height:150px;background:#191d22;cursor:crosshair;touch-action:none;display:block;margin-top:8px}
+.device-card header [data-bypass]{width:13px;height:13px;min-width:13px;min-height:13px;border-radius:50%;padding:0;margin:1px 4px;border:1px solid #8a929d;background:#5a6068;box-shadow:none}
+.device-card header [data-bypass].on{background:#ffad87;border-color:#ffad87;box-shadow:none}

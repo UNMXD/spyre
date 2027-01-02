@@ -291,3 +291,26 @@ input[type=checkbox]{accent-color:var(--accent)}
 @media(max-width:1100px){.track-grid{grid-template-columns:76px minmax(90px,130px) minmax(26px,1fr) 40px 110px}.lane-mix{grid-template-columns:18px 18px 1fr}}
 @media(max-width:1000px){.device-dock{grid-column:2}.right-grip{display:none}}
 @media(max-width:650px){.body{grid-template-rows:auto minmax(0,1fr) var(--mixerH) var(--deviceH);--mixerH:155px;--deviceH:130px}.side{grid-row:1}.main{grid-row:2}.score-mixer{grid-row:3;grid-column:1}.device-dock{grid-row:4;grid-column:1}.left-grip{display:none}.mixer-grip,.device-grip{left:0}.track-grid{grid-template-columns:66px minmax(65px,95px) minmax(24px,1fr) 34px 76px}.lane-mix{grid-template-columns:16px 16px 1fr}}
+.react-logo{width:144px;height:32px}
+.console.score-toolbar{min-height:62px}
+.toolbar-left{gap:8px}.toolbar-left .now{max-width:130px;min-width:70px;flex:1}
+.timing-strip{display:flex;gap:3px;align-items:center;flex-wrap:wrap;max-width:253px}
+.timing-strip button,.timing-strip select,.timing-strip input{height:24px;border:1px solid #545b65;background:#252931;color:#e2e4e9;font:11px var(--mono);border-radius:2px;padding:2px 4px;min-width:0}
+.timing-strip .tempo-control{display:flex;align-items:center;border:0;padding:0}.timing-strip .tempo-control .k{display:none}.timing-strip .tempo-control input{width:60px}
+.timing-strip button.on,.sync-chip.on,.env-seam.on{background:#ffad87;color:#252932;border-color:#ffad87}
+.transport-center #scoreRec,.transport-center #scoreExport{height:34px;width:30px;min-height:34px;border:1px solid #5a6069;background:#373a42;color:#dce0e6;border-radius:3px;font-size:15px}
+#scoreRec.recording{background:#ad3745;color:white;border-color:#fc6671}#scoreExport:disabled{opacity:.4}#recTime{font:10px var(--mono);min-width:30px}
+.lane-speed{display:flex;gap:3px;align-items:center}.sync-chip,.rate-select select,.rate-select input{font:10px var(--mono);height:20px;border:1px solid #535d68;background:#252931;color:#e3e7ed;padding:1px 4px;border-radius:2px}.rate-select input{width:50px}.lane .rule{max-height:25px}
+.body{--mixerH:220px;--deviceH:200px}
+.score-mixer .mix-strip{width:108px;grid-template-rows:20px 47px 22px minmax(48px,1fr) 18px;gap:3px;min-height:158px;padding:0 5px 3px;overflow:visible}
+.score-mixer .master-strip{width:122px;grid-template-rows:20px 72px minmax(48px,1fr) 18px}
+#masterQuick{display:none}.mixer-channels{overflow-y:auto;align-items:stretch}
+.mix-faders{overflow:visible;min-height:48px;gap:5px;padding:1px 0}
+.mix-faders>input[type=range]{width:18px;height:100%;min-height:46px;writing-mode:vertical-lr;direction:rtl;appearance:auto}
+.mix-faders .level-meter{min-height:46px;width:16px}.mix-read{font-size:9px;white-space:nowrap}.mix-read output{overflow:hidden;text-overflow:ellipsis}
+.send-controls{display:flex;justify-content:space-around;align-items:center;gap:3px}.send-controls label{display:flex;flex-direction:column;align-items:center;font:9px var(--mono);color:#b9a4f3}.send-controls .knob-wrap{min-width:30px}.send-controls .dial{width:22px!important;height:22px!important;min-height:22px!important}.send-controls .knob-value{width:29px!important;height:12px!important;font-size:9px!important}
+.return-label{font:9px var(--mono);color:#a89cbe;display:grid;place-items:center}
+.group-console{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}.group-console .top,.group-console h4,.group-console .row,.group-console p{grid-column:1/-1}.group-console .note{display:none}.group-console .fld{display:flex;flex-direction:column;gap:3px;align-items:stretch}.group-console input,.group-console select{min-width:0;width:100%}
+.env-controls{flex-wrap:wrap}.env-controls .env-width{width:49px}.env-controls button{white-space:nowrap}
+@media(max-width:1000px){.toolbar-left .now{max-width:95px}.timing-strip{max-width:152px}.toolbar-right{gap:5px}.transport-center{gap:2px}}
+@media(max-width:650px){.body{--mixerH:190px;--deviceH:135px}.toolbar-left .tempo-control{display:flex}.toolbar-left .now{display:none}.timing-strip{max-width:110px}.transport-center #scoreRec,.transport-center #scoreExport{width:24px}.transport-center #play,.transport-center #scoreStop,.transport-center #scoreLoop{width:28px}}
