@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#201d21">
 <link rel="icon" type="image/svg+xml" href="react-mark.svg?v=4">
 <link rel="preload" href="fonts/space-grotesk-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=13">
-<link rel="stylesheet" href="studio.css?v=4">
+<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="studio.css?v=5">
 </head>
 <body>
 <div class="app">
@@ -28,15 +28,15 @@
   <section class="console score-toolbar" aria-label="Transport">
     <div class="toolbar-left">
       <div class="now" id="now"><div class="gname" id="nowGroup">Ready</div><div class="gmeta" id="nowMeta">— BPM</div><div class="status" id="status">Ready</div><div class="loopline" id="loopLine"><i id="loopFill"></i></div><svg class="visually-hidden" viewBox="0 0 84 84"><circle id="ringProg" cx="42" cy="42" r="40"/></svg></div>
-      <label class="tempo-control"><span class="k">TEMPO Δ</span><input type="number" id="tempoDelta" min="-60" max="60" step=".1" value="0" aria-label="Global tempo adjustment in BPM"></label>
+      <label class="tempo-control"><span class="k">MASTER BPM</span><input type="number" id="tempoDelta" min="20" max="400" step=".1" placeholder="Auto" aria-label="Master tempo BPM" title="Absolute master BPM; clear to use group tempo"></label>
     </div>
     <div class="transport transport-center">
-      <button id="play" aria-label="Play" title="Play (Space)"><svg id="playIco" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg></button>
-      <button id="scoreStop" aria-label="Stop" title="Stop">■</button>
+      <button id="play" aria-label="Play" title="Play / Pause (Space)"><svg id="playIco" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg></button>
+      <button id="scoreStop" aria-label="Stop" title="Stop (X)">■</button>
       <button id="scoreLoop" class="sample-loop on" aria-label="Loop score" aria-pressed="true" title="Loop score">↻</button>
     </div>
     <div class="toolbar-right">
-      <div class="readout"><button id="progressSettings" class="progress-name" title="Configure progression"><span id="progressLabel">Move</span> ⚙</button><div class="stepper"><button id="moveDn" aria-label="Previous stage">−</button><span class="v" id="move">00</span><button id="moveUp" aria-label="Next stage">+</button></div><label class="auto"><select id="autoAdv" aria-label="Progression mode"><option value="manual">Manual</option><option value="timed">Timed</option><option value="cycle">Per cycle</option><option value="off">Off</option></select><input type="number" id="autoSec" min="3" max="120" value="20" aria-label="Seconds between steps"> <span id="autoUnit">s</span></label></div>
+      <div class="readout"><button id="progressSettings" class="progress-name" title="Configure progression"><span id="progressLabel">Move</span> ⚙</button><div class="stepper"><button id="moveDn" aria-label="Previous stage">−</button><input class="v" id="move" type="number" min="0" max="999" step="1" value="0" aria-label="Progression value" title="Type a stage or move number"><button id="moveUp" aria-label="Next stage">+</button></div><label class="auto"><select id="autoAdv" aria-label="Progression mode"><option value="manual">Manual</option><option value="timed">Timed</option><option value="cycle">Per cycle</option><option value="off">Off</option></select><input type="number" id="autoSec" min="3" max="120" value="20" aria-label="Seconds between steps"> <span id="autoUnit">s</span></label></div>
       <div class="gauge compact-gauge"><div class="control-label"><span class="k">INTENSITY</span><span class="num" id="intNum">30</span></div><input type="range" id="intensity" min="0" max="100" value="30" aria-label="Intensity"><div class="word" id="intWord">Calm</div><svg class="visually-hidden" viewBox="0 0 170 92"><path id="gaugeVal"/><line id="needle"/></svg></div>
       <div class="wander-control"><div class="control-label"><span class="k">WANDER</span><span class="mono" id="wanderOut">20%</span></div><input type="range" id="wander" min="0" max="100" value="20" aria-label="Wander"></div>
     </div>
@@ -49,8 +49,10 @@
     <aside class="insp" id="insp" aria-label="Details"></aside>
     <section id="mixer" class="score-mixer" aria-label="Mixer">
       <div class="mixer-top"><strong>MIXER</strong><span id="mixerGroup"></span><button class="btn" id="mixerAll">All tracks</button></div>
-      <div class="mixer-body"><div class="mixer-channels" id="mixerChannels"></div><div class="mix-strip master-strip"><button id="masterFx" class="mix-name">MASTER <small>FX</small></button><div class="mix-master-top"><span class="k">OUTPUT</span><button class="clip-light" id="masterClip" title="Reset clip indicator">CLIP</button></div><div class="mix-faders"><input type="range" id="master" min="0" max="150" value="80" aria-label="Master volume"><div class="level-meter stereo" id="masterMeter"><i></i><i></i></div><div class="meter-scale"><span>+6</span><span>0</span><span>−12</span><span>−36</span><span>−60</span></div></div><div class="mix-read"><output id="masterOut">−1.9 dB</output><output id="masterPeak">−∞</output></div><canvas id="spectrum" class="visually-hidden"></canvas></div></div>
+      <div class="mixer-body"><div class="mixer-channels" id="mixerChannels"></div><div class="mix-strip master-strip"><button id="masterFx" class="mix-name">MASTER <small>FX</small></button><div class="mix-master-top"><span class="k">OUTPUT</span><button class="clip-light" id="masterClip" title="Reset clip indicator">CLIP</button></div><div class="mix-faders"><input type="range" id="master" min="0" max="150" value="80" aria-label="Master volume"><div class="level-meter stereo" id="masterMeter"><i></i><i></i></div><div class="meter-scale"><span>+6</span><span>0</span><span>−12</span><span>−36</span><span>−60</span></div></div><div class="mix-read"><output id="masterOut">−1.9 dB</output><output id="masterPeak">−∞</output></div><div id="masterQuick"></div><canvas id="spectrum" class="visually-hidden"></canvas></div></div>
     </section>
+    <section id="deviceDock" class="device-dock" aria-label="Effects rack"><div class="dock-head"><strong>EFFECTS</strong><span id="deviceTitle">Select a channel</span><span class="dock-shortcuts" title="Space: play/pause · X: stop · S: solo · M: mute · Q: queue · A: automation · L: loop · Ctrl/Cmd+S: save">⌨ Shortcuts</span></div><div id="deviceRack"></div></section>
+    <div class="pane-grip left-grip" data-resize="left" title="Drag to resize browser"></div><div class="pane-grip right-grip" data-resize="right" title="Drag to resize inspector"></div><div class="pane-grip mixer-grip" data-resize="mixer" title="Drag to resize mixer"></div><div class="pane-grip device-grip" data-resize="devices" title="Drag to resize effects rack"></div>
   </div>
 
   <footer class="log" id="logBox">
@@ -67,7 +69,7 @@
 <input type="file" id="addFiles" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aif,.aiff,.flac" multiple hidden>
 
 <script src="envelopes.js?v=1"></script>
-<script src="devices.js?v=3"></script>
-<script src="app.js?v=16"></script>
+<script src="devices.js?v=4"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>

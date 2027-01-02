@@ -185,3 +185,5 @@
 .score-mixer .mix-strip{min-width:0}
 #insp .device-chain .device-card{min-width:100%}
 .score-toolbar #scoreLoop{font-size:20px}
+.lane .lane-env{grid-column:3/4;padding:0 0 6px;width:100%}.lane .lane-env .env-editor canvas{height:94px}.lane .lane-env .env-hint{display:none}.lane .lane-env .env-controls{font-size:10px}
+.track-wave:has(.lane-env:not([hidden]))>.scope{display:none}.track-wave:has(.lane-env:not([hidden]))>.section-lines{display:none}.track-wave .lane-env{padding:0}.track-wave .env-editor{padding:4px;border:0;background:#202229}.track-wave .env-editor canvas{height:100px}.track-wave .env-axis{font-size:9px}.lane .lane-mix .lane-pan{grid-column:1/-1;width:100%;height:9px;accent-color:#a6bbc8}.lane .metric{cursor:pointer}.master-lane.selected{outline:1px solid #ffb18c;outline-offset:-1px}
