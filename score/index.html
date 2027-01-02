@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#201d21">
 <link rel="icon" type="image/svg+xml" href="react-mark.svg?v=4">
 <link rel="preload" href="fonts/space-grotesk-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=12">
-<link rel="stylesheet" href="studio.css?v=3">
+<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="studio.css?v=4">
 </head>
 <body>
 <div class="app">
@@ -18,52 +18,28 @@
     <span class="header-divider"></span>
     <div class="proj"><input id="projName" aria-label="Project name" spellcheck="false"></div>
     <label class="chip preset-chip" title="Presets in this project"><span class="mono">PRESET</span><select id="preset" aria-label="Preset"></select></label>
-    <nav class="mode-tabs" aria-label="Workspace">
-      <button data-mode="react">React</button><button data-mode="session">Session</button><button data-mode="arrangement">Arrangement</button>
-    </nav>
-    <div class="spacer"></div>
+    <div class="spacer"></div><button class="chip" id="masterFxTop" title="Master effects">Master FX</button>
     <button class="chip" id="srcChip"><span class="led" id="srcLed"></span><span id="srcText">Sounds</span></button>
     <button class="chip" id="openBtn">Open</button>
     <button class="chip" id="saveBtn">Save</button>
     <button class="chip" id="menuBtn" aria-label="More">⋯</button>
   </header>
 
-  <div id="studio" hidden></div>
-  <section class="console" aria-label="Transport">
-    <div class="transport">
-      <div class="playwrap">
-        <button id="play" aria-label="Play"><svg id="playIco" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg></button>
-        <button id="scoreLoop" class="sample-loop on" aria-label="Loop score" aria-pressed="true" title="Loop score">↻ Loop</button>
-      </div>
-      <div class="now" id="now">
-        <span class="k">NOW PLAYING</span>
-        <div class="gname" id="nowGroup">Ready</div>
-        <div class="gmeta" id="nowMeta">Press play</div>
-        <div class="loopline" id="loopLine"><i id="loopFill"></i></div>
-        <svg class="visually-hidden" viewBox="0 0 84 84"><circle id="ringProg" cx="42" cy="42" r="40"/></svg>
-      </div>
+  <section class="console score-toolbar" aria-label="Transport">
+    <div class="toolbar-left">
+      <div class="now" id="now"><div class="gname" id="nowGroup">Ready</div><div class="gmeta" id="nowMeta">— BPM</div><div class="status" id="status">Ready</div><div class="loopline" id="loopLine"><i id="loopFill"></i></div><svg class="visually-hidden" viewBox="0 0 84 84"><circle id="ringProg" cx="42" cy="42" r="40"/></svg></div>
+      <label class="tempo-control"><span class="k">TEMPO Δ</span><input type="number" id="tempoDelta" min="-60" max="60" step=".1" value="0" aria-label="Global tempo adjustment in BPM"></label>
     </div>
-    <div class="readout">
-      <span class="k">MOVE</span>
-      <div class="stepper">
-        <button id="moveDn" aria-label="Previous move">−</button><span class="v" id="move">0</span><button id="moveUp" aria-label="Next move">+</button>
-      </div>
-      <label class="auto"><input type="checkbox" id="autoAdv"> Auto <input type="number" id="autoSec" min="3" max="120" value="20" aria-label="Seconds between moves"> s</label>
+    <div class="transport transport-center">
+      <button id="play" aria-label="Play" title="Play (Space)"><svg id="playIco" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg></button>
+      <button id="scoreStop" aria-label="Stop" title="Stop">■</button>
+      <button id="scoreLoop" class="sample-loop on" aria-label="Loop score" aria-pressed="true" title="Loop score">↻</button>
     </div>
-    <div class="gauge">
-      <div class="control-label"><span class="k">INTENSITY</span><span class="num" id="intNum">30</span></div>
-      <input type="range" id="intensity" min="0" max="100" value="30" aria-label="Intensity">
-      <div class="word" id="intWord">Calm</div>
-      <svg class="visually-hidden" viewBox="0 0 170 92"><path id="gaugeVal"/><line id="needle"/></svg>
+    <div class="toolbar-right">
+      <div class="readout"><button id="progressSettings" class="progress-name" title="Configure progression"><span id="progressLabel">Move</span> ⚙</button><div class="stepper"><button id="moveDn" aria-label="Previous stage">−</button><span class="v" id="move">00</span><button id="moveUp" aria-label="Next stage">+</button></div><label class="auto"><select id="autoAdv" aria-label="Progression mode"><option value="manual">Manual</option><option value="timed">Timed</option><option value="cycle">Per cycle</option><option value="off">Off</option></select><input type="number" id="autoSec" min="3" max="120" value="20" aria-label="Seconds between steps"> <span id="autoUnit">s</span></label></div>
+      <div class="gauge compact-gauge"><div class="control-label"><span class="k">INTENSITY</span><span class="num" id="intNum">30</span></div><input type="range" id="intensity" min="0" max="100" value="30" aria-label="Intensity"><div class="word" id="intWord">Calm</div><svg class="visually-hidden" viewBox="0 0 170 92"><path id="gaugeVal"/><line id="needle"/></svg></div>
+      <div class="wander-control"><div class="control-label"><span class="k">WANDER</span><span class="mono" id="wanderOut">20%</span></div><input type="range" id="wander" min="0" max="100" value="20" aria-label="Wander"></div>
     </div>
-    <div class="vol">
-      <label class="control-label tempo-adjust"><span class="k">TEMPO Δ</span><span><input type="number" id="tempoDelta" min="-60" max="60" step="0.1" value="0" aria-label="Global tempo adjustment in BPM"> BPM</span></label>
-      <div class="control-label"><span class="k">WANDER</span><span class="mono" id="wanderOut">20%</span></div>
-      <input type="range" id="wander" min="0" max="100" value="20" aria-label="Wander">
-      <div class="control-label"><span class="k">MASTER</span><span class="mono" id="masterOut">80%</span></div>
-      <input type="range" id="master" min="0" max="100" value="80" aria-label="Volume">
-    </div>
-    <div class="monitor"><span class="k">OUTPUT</span><canvas id="spectrum"></canvas><div class="status" id="status"></div></div>
     <div class="upcoming" id="upcoming"></div>
   </section>
 
@@ -71,6 +47,10 @@
     <nav class="side" id="side" aria-label="Groups"></nav>
     <main class="main" id="main"></main>
     <aside class="insp" id="insp" aria-label="Details"></aside>
+    <section id="mixer" class="score-mixer" aria-label="Mixer">
+      <div class="mixer-top"><strong>MIXER</strong><span id="mixerGroup"></span><button class="btn" id="mixerAll">All tracks</button></div>
+      <div class="mixer-body"><div class="mixer-channels" id="mixerChannels"></div><div class="mix-strip master-strip"><button id="masterFx" class="mix-name">MASTER <small>FX</small></button><div class="mix-master-top"><span class="k">OUTPUT</span><button class="clip-light" id="masterClip" title="Reset clip indicator">CLIP</button></div><div class="mix-faders"><input type="range" id="master" min="0" max="150" value="80" aria-label="Master volume"><div class="level-meter stereo" id="masterMeter"><i></i><i></i></div><div class="meter-scale"><span>+6</span><span>0</span><span>−12</span><span>−36</span><span>−60</span></div></div><div class="mix-read"><output id="masterOut">−1.9 dB</output><output id="masterPeak">−∞</output></div><canvas id="spectrum" class="visually-hidden"></canvas></div></div>
+    </section>
   </div>
 
   <footer class="log" id="logBox">
@@ -87,9 +67,7 @@
 <input type="file" id="addFiles" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aif,.aiff,.flac" multiple hidden>
 
 <script src="envelopes.js?v=1"></script>
-<script src="devices.js?v=2"></script>
-<script src="app.js?v=15"></script>
-<script src="midi-clips.js?v=1"></script>
-<script src="studio.js?v=4"></script>
+<script src="devices.js?v=3"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

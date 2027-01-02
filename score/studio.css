@@ -181,3 +181,7 @@
 .score-fx-browser .db-items{max-height:320px;overflow:auto}
 .device-card output[data-tuner]{min-width:125px;display:block;background:#17191c;border:1px solid #60626a;color:#b3facf;font:12px var(--mono);padding:10px;border-radius:3px}
 .st-region .st-wave{pointer-events:none}
+/* Score-only workspace: keep the compact dock layout above legacy studio styles. */
+.score-mixer .mix-strip{min-width:0}
+#insp .device-chain .device-card{min-width:100%}
+.score-toolbar #scoreLoop{font-size:20px}
