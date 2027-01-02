@@ -232,3 +232,36 @@
 .send-controls .knob-wrap{min-width:26px}
 .send-controls .knob-value{width:26px!important}
 .automation-mode{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:11px}.automation-mode input{width:65px;background:#1c2026;color:#e4e4ea;border:1px solid #626975;padding:4px}.automation-mode input:disabled{opacity:.4}
+
+/* REACT mixer: calibrated meters and a triangular, logarithmic gain handle. */
+.body{--mixerH:265px}
+.score-mixer .mix-strip.meter-fader-ready{width:104px;grid-template-rows:21px 45px minmax(105px,1fr);gap:3px;padding:0 4px 5px;background:#252a32;border-right:1px solid #454c57}
+.score-mixer .mix-strip.meter-fader-ready.selected{background:#343b46}
+.score-mixer .master-strip.meter-fader-ready{width:114px}
+.score-mixer .meter-fader-ready .mix-name{border-bottom:1px solid #424a56;padding-left:3px;letter-spacing:.01em}
+.score-mixer .meter-fader-ready .send-controls{border-bottom:1px solid #414955;padding-bottom:3px;gap:1px}
+.score-mixer .meter-fader-ready .send-controls .dial{background:conic-gradient(from 225deg,#83cbd6 0deg,#83cbd6 var(--fill,0deg),#505965 var(--fill,0deg),#505965 270deg,transparent 270deg)!important}
+.score-mixer .meter-fader-ready .send-controls .dial:before{background:#252a32}
+.score-mixer .meter-fader-ready .mix-faders{position:relative;display:grid;grid-template-columns:minmax(30px,1fr) 15px 13px 25px;gap:2px;align-items:stretch;justify-content:stretch;overflow:visible;min-height:105px;padding:5px 0}
+.score-mixer .meter-fader-ready .gain-source{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;opacity:0;pointer-events:none;margin:0!important}
+.mix-rail{display:flex;flex-direction:column;align-items:stretch;min-width:0;gap:3px}
+.score-mixer .mix-rail .mix-read{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0}
+.score-mixer .mix-rail .mix-read output,.score-mixer .mix-rail .peak-read{font:9px var(--mono);text-align:center;white-space:nowrap;text-overflow:clip;color:#dce2eb;border:1px solid #4b5562;background:#1c2129;border-radius:2px;padding:2px 0;min-width:0;width:100%;overflow:hidden}
+.score-mixer .mix-rail .peak-read{color:#98c8ae}.score-mixer .mix-rail .peak-read.clipped{color:#ff7884;border-color:#be606b}
+.mix-rail .mix-pan{margin-top:auto;display:flex;align-items:center;flex-direction:column;gap:1px;font:8px var(--mono);color:#9da8b7}
+.mix-pan .dial{width:23px!important;height:23px!important;min-height:23px!important;background:conic-gradient(from 225deg,#ffac85 0deg,#ffac85 var(--fill,0deg),#505965 var(--fill,0deg),#505965 270deg,transparent 270deg)!important}
+.mix-pan .knob-wrap{min-width:28px}.mix-pan .knob-value{width:30px!important;height:12px!important;font-size:9px!important}
+.score-mixer .mix-rail .mix-switches{margin-top:auto;display:flex;gap:2px;justify-content:center}.score-mixer .mix-rail .mix-pan+.mix-switches{margin-top:1px}.score-mixer .mix-rail .mix-toggle{width:17px;min-width:16px;min-height:17px;padding:1px;font:10px var(--mono)}
+.score-mixer .meter-fader-ready .level-meter.stereo{width:15px;height:100%;min-height:0;box-sizing:border-box;gap:1px;padding:0;border:1px solid #42505a;background:#111820}
+.score-mixer .level-meter.stereo i{background:linear-gradient(to top,#53d2a2 0%,#53d2a2 72%,#a5dc85 82%,#ffc46c 90.9%,#fb6879 91%,#fb6879 100%)}.score-mixer .level-meter.stereo i.hot{background:#fb6879}
+.triangle-fader{position:relative;min-width:13px;cursor:ns-resize;touch-action:none;outline:none;background:linear-gradient(to right,transparent 0 48%,#3a4652 48% 55%,transparent 55%)}
+.fader-triangle{position:absolute;left:0;top:var(--fader-y,12%);width:13px;height:15px;transform:translateY(-50%);background:#ffaf87;clip-path:polygon(0 50%,100% 0,100% 100%);filter:none;pointer-events:none}
+.fader-triangle:after{content:"";position:absolute;inset:3px 2px 3px 3px;background:#303842;clip-path:polygon(0 50%,100% 0,100% 100%)}
+.triangle-fader:hover .fader-triangle,.triangle-fader:focus-visible .fader-triangle{background:#ffe0c7}
+.score-mixer .meter-fader-ready .meter-scale{position:relative;padding:0;font:8px var(--mono);color:#a8b3bf}
+.score-mixer .meter-fader-ready .meter-scale span{position:absolute;top:var(--tick);left:0;transform:translateY(-50%);white-space:nowrap}
+.score-mixer .meter-fader-ready .meter-scale span:before{content:"";display:inline-block;width:3px;height:1px;background:#758391;vertical-align:middle;margin-right:2px}
+.score-mixer .meter-fader-ready .meter-scale span.minor{color:#778492;font-size:7px}
+.score-mixer .meter-fader-ready .mix-faders{container-type:size}
+@container (max-height:160px){.score-mixer .meter-fader-ready .meter-scale span.minor{font-size:0}.score-mixer .meter-fader-ready .meter-scale span.minor:before{width:2px;opacity:.5}}
+@media(max-width:650px){.body{--mixerH:245px}.score-mixer .meter-fader-ready{width:99px}}
